@@ -51,37 +51,29 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
         }
     }
 
-    private suspend fun getModel(): Model = withContext(Dispatchers.IO) {
-        cachedModel?.let { return@withContext it }
-        val modelDir = File(context.filesDir, UNPACK_DIR)
-        if (!modelDir.exists() || !File(modelDir, "conf").exists()) {
-            unpackModel()
-        }
-        val m = try {
-            Model(modelDir.absolutePath)
-        } catch (t: Throwable) {
-            throw IllegalStateException("加载离线语音模型失败：${t.message ?: "未知错误"}")
-        }
-        cachedModel = m
-        m
-    }
-
-    private suspend fun unpackModel() = suspendCancellableCoroutine<Unit> { cont ->
-        Handler(Looper.getMainLooper()).post {
-            try {
-                StorageService.unpack(
-                    context, ASSET_MODEL, UNPACK_DIR,
-                    { if (cont.isActive) cont.resume(Unit) },
-                    { ex ->
-                        if (cont.isActive) cont.resumeWithException(
-                            IllegalStateException("解压离线语音模型失败：${ex.message ?: "未知错误"}")
-                        )
-                    }
-                )
-            } catch (t: Throwable) {
-                if (cont.isActive) cont.resumeWithException(t)
+    private suspend fun getModel(): Model {
+        cachedModel?.let { return it }
+        // StorageService.unpack 的回调直接返回已加载好的 Model（它内部按正确路径加载），
+        // 直接用它，避免自己拼路径出错；重复调用时它会复用已解压的目录。
+        val model = suspendCancellableCoroutine<Model> { cont ->
+            Handler(Looper.getMainLooper()).post {
+                try {
+                    StorageService.unpack(
+                        context, ASSET_MODEL, UNPACK_DIR,
+                        { loaded -> if (cont.isActive) cont.resume(loaded) },
+                        { ex ->
+                            if (cont.isActive) cont.resumeWithException(
+                                IllegalStateException("加载离线语音模型失败：${ex.message ?: "未知错误"}")
+                            )
+                        }
+                    )
+                } catch (t: Throwable) {
+                    if (cont.isActive) cont.resumeWithException(t)
+                }
             }
         }
+        cachedModel = model
+        return model
     }
 
     private fun parseText(json: String): String = try {
