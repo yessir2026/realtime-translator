@@ -1,0 +1,4 @@
+# Vosk 模型与所有资源按二进制处理，禁止换行符转换（CRLF 会破坏模型）
+app/src/main/assets/** binary
+# Gradle wrapper jar
+*.jar binary
