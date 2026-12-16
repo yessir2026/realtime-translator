@@ -50,7 +50,7 @@ android {
 
     // Vosk 模型文件不能被 aapt 压缩，否则解压后数据损坏
     androidResources {
-        noCompress += listOf("mdl", "fst", "int", "conf", "stats", "mat", "dubm", "ie", "uuid")
+        noCompress += listOf("mdl", "fst", "int", "conf", "stats", "mat", "dubm", "ie", "uuid", "onnx", "bin", "txt")
     }
 }
 
@@ -83,6 +83,9 @@ dependencies {
     // 离线语音识别 Vosk（无 Key 时的主力 ASR）
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("com.alphacephei:vosk-android:0.3.47")
+
+    // 内置离线 TTS（不依赖系统 TTS 引擎，解决国产 ROM 无引擎的问题）
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.4")
 
     // 双人信令（WebSocket）复用上面的 okhttp，无需重复声明
 }
