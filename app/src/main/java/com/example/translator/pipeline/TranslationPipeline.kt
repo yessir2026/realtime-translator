@@ -220,8 +220,11 @@ class TranslationPipeline(
         if (needGate) streamCapture.setGated(true)
         try {
             val audio = tts.synthesize(text, lang)
-            if (!audio.spokenLocally && audio.bytes != null) {
-                audioRoute.playBytes(audio.bytes)
+            if (!audio.spokenLocally) {
+                when {
+                    audio.file != null -> audioRoute.playFile(audio.file)
+                    audio.bytes != null -> audioRoute.playBytes(audio.bytes)
+                }
             }
         } finally {
             if (needGate) streamCapture.setGated(false)
