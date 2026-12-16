@@ -19,20 +19,25 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * 本地离线语音识别：Vosk 中文小模型，识别 16kHz/16bit/mono WAV 文件。
+ * 本地离线语音识别：Vosk 中文/英文小模型，识别 16kHz/16bit/mono WAV 文件。
  * 模型首次从 assets 解压到 filesDir，之后复用；解压回调在主线程，其余在 IO 线程。
+ * 双语对话时 A 端(中文)加载中文模型，B 端(英文)加载英文模型，互不干扰。
  */
 class LocalAsrEngine(private val context: Context) : AsrEngine {
 
     companion object {
         @Volatile
-        private var cachedModel: Model? = null
-        private const val ASSET_MODEL = "vosk-model-small-cn-0.22"
-        private const val UNPACK_DIR = "vosk-model-cn"
+        private var cachedZh: Model? = null
+        @Volatile
+        private var cachedEn: Model? = null
+        private const val ASSET_ZH = "vosk-model-small-cn-0.22"
+        private const val DIR_ZH = "vosk-model-cn"
+        private const val ASSET_EN = "vosk-model-small-en-us-0.15"
+        private const val DIR_EN = "vosk-model-en"
     }
 
     override suspend fun transcribe(audio: File, lang: Lang): AsrResult = withContext(Dispatchers.IO) {
-        val model = getModel()
+        val model = getModel(lang)
         val rec = Recognizer(model, 16000f)
         try {
             FileInputStream(audio).use { fis ->
@@ -51,19 +56,32 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
         }
     }
 
-    private suspend fun getModel(): Model {
-        cachedModel?.let { return it }
+    private suspend fun getModel(lang: Lang): Model {
+        val cached = when (lang) {
+            Lang.ZH -> cachedZh
+            Lang.EN -> cachedEn
+            else -> null
+        }
+        if (cached != null) return cached
+
+        // 只内置中英双语离线模型；其他语言请使用云端 Key。
+        val (asset, dir, label) = when (lang) {
+            Lang.ZH -> Triple(ASSET_ZH, DIR_ZH, "中文")
+            Lang.EN -> Triple(ASSET_EN, DIR_EN, "英文")
+            else -> throw IllegalStateException("${lang.promptName}暂无离线识别模型，请配置 API Key")
+        }
+
         // StorageService.unpack 的回调直接返回已加载好的 Model（它内部按正确路径加载），
         // 直接用它，避免自己拼路径出错；重复调用时它会复用已解压的目录。
         val model = suspendCancellableCoroutine<Model> { cont ->
             Handler(Looper.getMainLooper()).post {
                 try {
                     StorageService.unpack(
-                        context, ASSET_MODEL, UNPACK_DIR,
+                        context, asset, dir,
                         { loaded -> if (cont.isActive) cont.resume(loaded) },
                         { ex ->
                             if (cont.isActive) cont.resumeWithException(
-                                IllegalStateException("加载离线语音模型失败：${ex.message ?: "未知错误"}")
+                                IllegalStateException("加载${label}离线语音模型失败：${ex.message ?: "未知错误"}")
                             )
                         }
                     )
@@ -72,7 +90,11 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
                 }
             }
         }
-        cachedModel = model
+        when (lang) {
+            Lang.ZH -> cachedZh = model
+            Lang.EN -> cachedEn = model
+            else -> Unit
+        }
         return model
     }
 
