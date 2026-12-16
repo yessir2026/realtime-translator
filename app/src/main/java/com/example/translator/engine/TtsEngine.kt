@@ -1,6 +1,7 @@
 package com.example.translator.engine
 
 import android.content.Context
+import android.util.Log
 import com.example.translator.audio.WavWriter
 import com.example.translator.core.CloudConfig
 import com.example.translator.core.EngineSource
@@ -60,6 +61,8 @@ class LocalTtsEngine(private val context: Context) : TtsEngine {
 
     private fun ensureTts(): OfflineTts = synchronized(this) {
         tts ?: run {
+            val t0 = System.currentTimeMillis()
+            Log.d(TAG, "TTS 模型开始加载...")
             val config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     kokoro = OfflineTtsKokoroModelConfig(
@@ -68,14 +71,28 @@ class LocalTtsEngine(private val context: Context) : TtsEngine {
                         tokens = "$modelDir/tokens.txt",
                         lexicon = "$modelDir/lexicon-en.txt,$modelDir/lexicon-zh.txt"
                     ),
-                    numThreads = 2
+                    // 4 线程更贴合手机大核数量，明显加快合成；2 线程偏慢。
+                    numThreads = 4
                 )
             )
-            OfflineTts(assetManager = context.assets, config = config).also { tts = it }
+            OfflineTts(assetManager = context.assets, config = config).also {
+                tts = it
+                Log.d(TAG, "TTS 模型加载完成，耗时 ${System.currentTimeMillis() - t0}ms")
+            }
+        }
+    }
+
+    /** 后台预热：启动时加载模型，避免第一句话等待 109MB onnx 加载。 */
+    fun warmUp() {
+        try {
+            ensureTts()
+        } catch (t: Throwable) {
+            Log.w(TAG, "TTS 预热失败：${t.message}")
         }
     }
 
     override suspend fun synthesize(text: String, lang: Lang): SpeechAudio = withContext(Dispatchers.IO) {
+        val t0 = System.currentTimeMillis()
         val engine = ensureTts()
         // Kokoro 多语言模型按目标语言选说话人；中文侧用中文音色，其余用英文音色。
         val sid = when (lang) {
@@ -83,10 +100,15 @@ class LocalTtsEngine(private val context: Context) : TtsEngine {
             else -> 0
         }
         val audio = engine.generate(text, sid = sid, speed = 1.0f)
+        Log.d(TAG, "TTS 合成「${text.take(16)}」耗时 ${System.currentTimeMillis() - t0}ms，样本数=${audio.samples.size}")
         val pcm = floatToPcm16(audio.samples)
         val wav = File.createTempFile("tts_", ".wav", context.cacheDir)
         WavWriter.writePcm(wav, pcm, audio.sampleRate)
         SpeechAudio(null, EngineSource.LOCAL, spokenLocally = false, file = wav)
+    }
+
+    companion object {
+        private const val TAG = "PerfTTS"
     }
 
     /** Float [-1,1] → 16bit little-endian PCM。 */
@@ -124,4 +146,6 @@ class FallbackTtsEngine(
         }
         return local.synthesize(text, lang)
     }
+
+    fun warmUp() = local.warmUp()
 }

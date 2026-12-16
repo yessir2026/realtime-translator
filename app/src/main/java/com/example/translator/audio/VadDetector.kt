@@ -10,7 +10,7 @@ data class VadConfig(
     val speechThresholdDb: Float = -40f,
     val silenceThresholdDb: Float = -50f,
     val speechStartFrames: Int = 3,      // 连续 3 帧超阈值→判定说话开始（约 60ms）
-    val silenceEndFrames: Int = 15,      // 连续 15 帧低于阈值→判定一句话结束（约 300ms）
+    val silenceEndFrames: Int = 11,      // 连续 11 帧低于阈值→判定一句话结束（约 220ms，响应更快）
     val preRollFrames: Int = 5,          // 触发前保留 5 帧，避免吞掉字头（约 100ms）
     val maxSpeechSeconds: Int = 15       // 单句最长，防止一直说话不结束
 )

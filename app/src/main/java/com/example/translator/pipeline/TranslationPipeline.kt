@@ -1,6 +1,7 @@
 package com.example.translator.pipeline
 
 import android.content.Context
+import android.util.Log
 import com.example.translator.audio.AudioCapture
 import com.example.translator.audio.BluetoothAudioRoute
 import com.example.translator.audio.StreamAudioCapture
@@ -100,6 +101,16 @@ class TranslationPipeline(
         scope.launch {
             signaling.incoming.collect { payload -> playIncoming(payload) }
         }
+        // 后台并行预热三个离线引擎：ASR / 翻译 / TTS。
+        // 无 Key 时首句不再等待 Vosk 解压 + Kokoro 加载（可达数秒）。
+        scope.launch(Dispatchers.IO) {
+            Log.d(TAG, "开始预热离线引擎")
+            val t0 = System.currentTimeMillis()
+            runCatching { asr.warmUp(roomConfig.myLang) }
+            runCatching { translator.warmUp(roomConfig.myLang, roomConfig.otherLang) }
+            runCatching { tts.warmUp() }
+            Log.d(TAG, "离线引擎预热完成，共 ${System.currentTimeMillis() - t0}ms")
+        }
     }
 
     fun setMode(next: Mode) {
@@ -151,13 +162,16 @@ class TranslationPipeline(
     private fun handleSegment(audioFile: java.io.File, seconds: Float) {
         _state.value = PipelineState.Recognizing(seconds)
         scope.launch {
+            val t0 = System.currentTimeMillis()
             runCatching {
                 val recognized = asr.transcribe(audioFile, roomConfig.myLang)
+                val tAsr = System.currentTimeMillis()
                 _state.value = PipelineState.Translating(recognized.text)
 
                 val translated = translator.translate(
                     recognized.text, roomConfig.myLang, roomConfig.otherLang
                 )
+                val tMt = System.currentTimeMillis()
 
                 signaling.sendTranslation(
                     roomConfig,
@@ -170,6 +184,11 @@ class TranslationPipeline(
                 )
 
                 speak(translated.text, roomConfig.otherLang)
+                val tEnd = System.currentTimeMillis()
+                Log.d(
+                    TAG,
+                    "整句端到端 ${tEnd - t0}ms = ASR ${tAsr - t0} + 翻译 ${tMt - tAsr} + 发送/TTS/播放 ${tEnd - tMt}"
+                )
 
                 val event = TranslationEvent(
                     direction = Direction.MY_TO_OTHER,
@@ -218,14 +237,20 @@ class TranslationPipeline(
     private suspend fun speak(text: String, lang: Lang) {
         val needGate = _mode.value == Mode.AUTO
         if (needGate) streamCapture.setGated(true)
+        val t0 = System.currentTimeMillis()
         try {
             val audio = tts.synthesize(text, lang)
+            val tSynth = System.currentTimeMillis()
             if (!audio.spokenLocally) {
                 when {
                     audio.file != null -> audioRoute.playFile(audio.file)
                     audio.bytes != null -> audioRoute.playBytes(audio.bytes)
                 }
             }
+            Log.d(
+                TAG,
+                "播报「${text.take(12)}」：合成 ${tSynth - t0}ms + 播放 ${System.currentTimeMillis() - tSynth}ms"
+            )
         } finally {
             if (needGate) streamCapture.setGated(false)
         }
@@ -236,5 +261,9 @@ class TranslationPipeline(
     fun release() {
         stopAll()
         signaling.disconnect()
+    }
+
+    companion object {
+        private const val TAG = "PerfPipe"
     }
 }
