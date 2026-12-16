@@ -21,6 +21,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: 安装 Android SDK（含自动接受 license）
+        uses: android-actions/setup-android@v3
+
       - name: 设置 Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
 
