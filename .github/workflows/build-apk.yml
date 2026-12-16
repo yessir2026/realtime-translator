@@ -16,14 +16,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: 设置 JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: 安装 Android SDK（含自动接受 license）
-        uses: android-actions/setup-android@v3
-
+      # ubuntu-latest 镜像已预装 Android SDK 并接受 license，无需 setup-android
       - name: 设置 Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
 
