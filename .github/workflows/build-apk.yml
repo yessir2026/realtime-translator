@@ -28,6 +28,29 @@ jobs:
       - name: 授予 gradlew 执行权限
         run: chmod +x ./gradlew
 
+      # 内置离线 TTS 模型：Kokoro int8 多语言（中英双语，约 126MB）
+      - name: 下载离线 TTS 模型到 assets
+        run: |
+          set -e
+          DEST="$GITHUB_WORKSPACE/app/src/main/assets/tts"
+          mkdir -p "$DEST"
+          cd /tmp
+          curl -sSL --retry 3 -o kokoro.tar.bz2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2"
+          tar -xf kokoro.tar.bz2
+          D=$(find /tmp -maxdepth 1 -type d -name 'kokoro*multi-lang*' | head -1)
+          echo "模型目录: $D"
+          echo "=== 包内文件 ==="
+          find "$D" -maxdepth 2 -type f
+          # int8 包的 onnx 可能带 .int8 后缀，用通配符匹配并统一重命名
+          cp "$D"/*model*.onnx "$DEST/model.onnx"
+          cp "$D"/voices.bin "$DEST/voices.bin"
+          cp "$D"/tokens.txt "$DEST/tokens.txt"
+          cp "$D"/lexicon-us-en.txt "$DEST/lexicon-en.txt"
+          cp "$D"/lexicon-zh.txt "$DEST/lexicon-zh.txt"
+          echo "=== assets/tts ==="
+          ls -lh "$DEST/"
+
       - name: 编译 Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
