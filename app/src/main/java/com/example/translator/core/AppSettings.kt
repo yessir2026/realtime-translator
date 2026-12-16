@@ -30,7 +30,7 @@ object AppSettings {
      * 两台手机连同一 WiFi，serverUrl 填 A 或运行信令服务器的机器局域网 IP。
      */
     val room = RoomConfig(
-        serverUrl = "ws://192.168.1.100:8787",   // ← 改成信令服务器的局域网 IP
+        serverUrl = "ws://192.168.0.114:8787",   // ← 信令服务器所在电脑的局域网 IP
         roomId = "demo",
         myLang = Lang.ZH,
         otherLang = Lang.EN,
