@@ -44,7 +44,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("即时翻译 · 蓝牙耳机对话", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text("即时翻译 · 中英双向自动互译", fontSize = 20.sp, fontWeight = FontWeight.Bold)
 
         Card(
             colors = CardDefaults.cardColors(
@@ -87,7 +87,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                     Text(if (active) "停止自动对话" else "开始自动对话（VAD 免按键）", fontSize = 16.sp)
                 }
                 Text(
-                    "说话自动识别，停 0.3 秒自动切句；播报译文时暂停拾音。无 Key 时用内置中英离线识别（首次需加载模型）。",
+                    "说中文自动翻成英文、说英文自动翻成中文，免按键。停 0.3 秒切句，播报时暂停拾音。中英双模型并行检测语言（首次需加载模型）。",
                     fontSize = 12.sp
                 )
             }
@@ -102,7 +102,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                         containerColor = if (pressing) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text(if (pressing) "松开 · 翻译并发送" else "按住说话（中文）", fontSize = 16.sp)
+                    Text(if (pressing) "松开 · 自动翻译并播报" else "按住说话（中/英自动识别）", fontSize = 16.sp)
                 }
             }
         }
@@ -127,7 +127,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
-                            if (mine) "我 → 对方" else "对方 → 我",
+                            if (mine) "检测到中文 → 英文" else "检测到英文 → 中文",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )

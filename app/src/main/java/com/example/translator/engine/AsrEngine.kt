@@ -11,6 +11,9 @@ import java.io.File
 
 data class AsrResult(val text: String, val source: EngineSource)
 
+/** 自动语言检测的结果：识别文本 + 判定出的语言 + 引擎来源。 */
+data class AutoAsrResult(val text: String, val lang: Lang, val source: EngineSource)
+
 interface AsrEngine {
     suspend fun transcribe(audio: File, lang: Lang): AsrResult
 }

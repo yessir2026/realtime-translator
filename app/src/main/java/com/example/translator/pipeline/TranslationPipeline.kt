@@ -34,13 +34,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 核心编排：
- *   我说 → 采集 → ASR(我方语言) → 翻译(对方语言) → 发信令给对方
- *   对方说 → 收到信令译文 → 用我方语言 TTS → 蓝牙耳机播放
+ * 核心编排（单机双向互译）：
+ *   每段语音 → VAD/PTT 采集 → 自动检测语言（中/英） → 翻译成另一种语言 → 本机 TTS 播报
+ *     - 检测到中文：中文→英文，英文译文播给对方听
+ *     - 检测到英文：英文→中文，中文译文通过蓝牙耳机播给我听
  *
- * ASR：有 Key 走云端 Whisper，否则（含失败降级）走本地 Vosk 离线识别 WAV 文件。
+ * 语言不再编译期写死：由 LocalAsrEngine.transcribeAuto 用中英双模型并行识别后判定。
  * 两种采集模式：PTT（按住说话录 m4a/wav）、AUTO（VAD 自动切句生成 WAV）。
- * 播报译文期间对采集 gate，防止自激。
+ * 播报译文期间对采集 gate，防止自激。房间信令保留：双机场景仍可把译文发给对方。
  */
 class TranslationPipeline(
     private val context: Context,
@@ -101,13 +102,15 @@ class TranslationPipeline(
         scope.launch {
             signaling.incoming.collect { payload -> playIncoming(payload) }
         }
-        // 后台并行预热三个离线引擎：ASR / 翻译 / TTS。
+        // 后台并行预热离线引擎：双向互译需要中英两套 ASR + 两个方向的翻译 + TTS。
         // 无 Key 时首句不再等待 Vosk 解压 + Kokoro 加载（可达数秒）。
         scope.launch(Dispatchers.IO) {
-            Log.d(TAG, "开始预热离线引擎")
+            Log.d(TAG, "开始预热离线引擎（中英双向）")
             val t0 = System.currentTimeMillis()
-            runCatching { asr.warmUp(roomConfig.myLang) }
-            runCatching { translator.warmUp(roomConfig.myLang, roomConfig.otherLang) }
+            runCatching { asr.warmUp(Lang.ZH) }
+            runCatching { asr.warmUp(Lang.EN) }
+            runCatching { translator.warmUp(Lang.ZH, Lang.EN) }
+            runCatching { translator.warmUp(Lang.EN, Lang.ZH) }
             runCatching { tts.warmUp() }
             Log.d(TAG, "离线引擎预热完成，共 ${System.currentTimeMillis() - t0}ms")
         }
@@ -158,50 +161,62 @@ class TranslationPipeline(
         _state.value = PipelineState.Idle
     }
 
-    /** 一段音频（无论来自 PTT 还是 VAD）走同一条 识别→翻译→发送 链路。 */
+    /** 一段音频（无论来自 PTT 还是 VAD）走同一条 自动检测语言→翻译→播报 链路。 */
     private fun handleSegment(audioFile: java.io.File, seconds: Float) {
         _state.value = PipelineState.Recognizing(seconds)
         scope.launch {
             val t0 = System.currentTimeMillis()
             runCatching {
-                val recognized = asr.transcribe(audioFile, roomConfig.myLang)
+                // 1) 中英双模型并行识别 + 自动判定语言
+                val auto = asr.transcribeAuto(audioFile)
                 val tAsr = System.currentTimeMillis()
-                _state.value = PipelineState.Translating(recognized.text)
+                if (auto.text.isBlank()) {
+                    // 环境噪音/空音频：不翻译不播报，直接回到监听，避免误触发。
+                    Log.d(TAG, "空识别结果，跳过本段")
+                    if (_mode.value == Mode.AUTO) _state.value = PipelineState.AutoListening
+                    else _state.value = PipelineState.Idle
+                    return@runCatching
+                }
+                _state.value = PipelineState.Translating(auto.text)
 
-                val translated = translator.translate(
-                    recognized.text, roomConfig.myLang, roomConfig.otherLang
-                )
+                // 2) 方向由检测结果决定：中文→英文，英文→中文
+                val from = auto.lang
+                val to = if (from == Lang.ZH) Lang.EN else Lang.ZH
+                val translated = translator.translate(auto.text, from, to)
                 val tMt = System.currentTimeMillis()
 
+                // 3) 房间信令：双机场景把译文发给对方（单机时服务器连不上也不影响本机播报）
                 signaling.sendTranslation(
                     roomConfig,
                     TranslatePayload(
-                        original = recognized.text,
+                        original = auto.text,
                         translated = translated.text,
-                        fromLang = roomConfig.myLang.code,
-                        toLang = roomConfig.otherLang.code
+                        fromLang = from.code,
+                        toLang = to.code
                     )
                 )
 
-                speak(translated.text, roomConfig.otherLang)
+                // 4) 本机播报译文：译文语言=目标语言，中文侧听中文、英文侧听英文
+                speak(translated.text, to)
                 val tEnd = System.currentTimeMillis()
                 Log.d(
                     TAG,
-                    "整句端到端 ${tEnd - t0}ms = ASR ${tAsr - t0} + 翻译 ${tMt - tAsr} + 发送/TTS/播放 ${tEnd - tMt}"
+                    "整句 ${from.code}→${to.code} 端到端 ${tEnd - t0}ms = ASR ${tAsr - t0} + 翻译 ${tMt - tAsr} + 播报 ${tEnd - tMt}"
                 )
 
                 val event = TranslationEvent(
-                    direction = Direction.MY_TO_OTHER,
-                    original = recognized.text,
+                    direction = if (from == Lang.ZH) Direction.MY_TO_OTHER else Direction.OTHER_TO_MY,
+                    original = auto.text,
                     translated = translated.text,
-                    asrSource = recognized.source,
+                    asrSource = auto.source,
                     mtSource = translated.source,
-                    ttsSource = EngineSource.CLOUD
+                    ttsSource = EngineSource.LOCAL
                 )
                 _history.value = listOf(event) + _history.value
                 if (_mode.value == Mode.AUTO) _state.value = PipelineState.AutoListening
                 else _state.value = PipelineState.Idle
             }.onFailure { e ->
+                Log.w(TAG, "处理失败：${e.message}")
                 _state.value = PipelineState.Error(e.message ?: "处理失败")
             }.also {
                 audioFile.delete()

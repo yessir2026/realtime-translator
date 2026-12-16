@@ -8,6 +8,8 @@ import com.example.translator.core.CloudConfig
 import com.example.translator.core.EngineSource
 import com.example.translator.core.Lang
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -22,7 +24,11 @@ import kotlin.coroutines.resumeWithException
 /**
  * 本地离线语音识别：Vosk 中文/英文小模型，识别 16kHz/16bit/mono WAV 文件。
  * 模型首次从 assets 解压到 filesDir，之后复用；解压回调在主线程，其余在 IO 线程。
- * 双语对话时 A 端(中文)加载中文模型，B 端(英文)加载英文模型，互不干扰。
+ *
+ * 两种能力：
+ *  - transcribe(audio, lang)：按指定语言识别（保留给云端/PTT 等已知语言的场景）。
+ *  - transcribeAuto(audio)：中英双模型并行识别，按置信度+字符构成自动判定语言，
+ *    这是单机双向互译的核心——不再依赖编译期写死的 myLang。
  */
 class LocalAsrEngine(private val context: Context) : AsrEngine {
 
@@ -36,6 +42,32 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
         private const val ASSET_EN = "vosk-model-small-en-us-0.15"
         private const val DIR_EN = "vosk-model-en"
         private const val TAG = "PerfASR"
+
+        /** Vosk finalResult 的 result[] 里每个词带 conf，取平均作为置信度。 */
+        private fun averageConfidence(jsonStr: String): Float = try {
+            val arr = JSONObject(jsonStr).optJSONArray("result") ?: return 0f
+            var sum = 0.0
+            var n = 0
+            for (i in 0 until arr.length()) {
+                val conf = arr.optJSONObject(i)?.optDouble("conf", -1.0) ?: -1.0
+                if (conf >= 0.0) { sum += conf; n++ }
+            }
+            if (n > 0) (sum / n).toFloat() else 0f
+        } catch (_: Exception) { 0f }
+
+        private fun cjkRatio(s: String): Float {
+            if (s.isEmpty()) return 0f
+            var cjk = 0
+            for (ch in s) if (ch.code in 0x4E00..0x9FFF) cjk++
+            return cjk.toFloat() / s.length
+        }
+
+        private fun latinRatio(s: String): Float {
+            if (s.isEmpty()) return 0f
+            var latin = 0
+            for (ch in s) if (ch in 'a'..'z' || ch in 'A'..'Z') latin++
+            return latin.toFloat() / s.length
+        }
     }
 
     /** 后台预热：启动时解压并加载 Vosk 模型，避免第一句话等待。 */
@@ -67,6 +99,59 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
 
     override suspend fun transcribe(audio: File, lang: Lang): AsrResult = withContext(Dispatchers.IO) {
         val t0 = System.currentTimeMillis()
+        val r = recognizeWith(audio, lang)
+        Log.d(TAG, "ASR[${lang.code}] 识别「${r.text.take(16)}」耗时 ${System.currentTimeMillis() - t0}ms")
+        AsrResult(r.text, EngineSource.LOCAL)
+    }
+
+    /**
+     * 单机双向互译核心：同一段音频分别用中文、英文模型并行识别，
+     * 再按「识别文本字符构成 + 词级平均置信度」判定这是中文还是英文。
+     */
+    suspend fun transcribeAuto(audio: File): AutoAsrResult = withContext(Dispatchers.IO) {
+        val t0 = System.currentTimeMillis()
+        val (zh, en) = awaitAll(
+            async { runCatching { recognizeWith(audio, Lang.ZH) }.getOrNull() },
+            async { runCatching { recognizeWith(audio, Lang.EN) }.getOrNull() }
+        )
+
+        val zhText = zh?.text.orEmpty().trim()
+        val enText = en?.text.orEmpty().trim()
+        // 汉字比例、拉丁字母比例，用来区分「同一段英文被中文模型误拼出汉字」这类误判。
+        val zhCjk = cjkRatio(zhText)
+        val enLatin = latinRatio(enText)
+        // 字符构成占比主导判决，置信度只做加权；即便 conf 缺失也能正确区分中英。
+        val zhScore = (0.4f + (zh?.avgConf ?: 0f)) * zhCjk
+        val enScore = (0.4f + (en?.avgConf ?: 0f)) * enLatin
+
+        val picked: Lang
+        val pickedText: String
+        if (zhText.isBlank() && enText.isBlank()) {
+            picked = Lang.ZH
+            pickedText = ""
+        } else if (enScore > zhScore && enText.isNotBlank()) {
+            picked = Lang.EN
+            pickedText = enText
+        } else if (zhText.isNotBlank()) {
+            picked = Lang.ZH
+            pickedText = zhText
+        } else {
+            picked = Lang.EN
+            pickedText = enText
+        }
+        Log.d(
+            TAG,
+            "自动检测=${picked.code}「${pickedText.take(16)}」耗时 ${System.currentTimeMillis() - t0}ms " +
+                "| ZH(${zhCjk},conf=${"%.2f".format(zh?.avgConf ?: 0f)})「${zhText.take(12)}」 " +
+                "| EN(${enLatin},conf=${"%.2f".format(en?.avgConf ?: 0f)})「${enText.take(12)}」"
+        )
+        AutoAsrResult(pickedText, picked, EngineSource.LOCAL)
+    }
+
+    private data class Recognized(val text: String, val avgConf: Float)
+
+    /** 用单个 Vosk 模型识别文件，返回文本 + 词级平均置信度。 */
+    private suspend fun recognizeWith(audio: File, lang: Lang): Recognized {
         val model = getModel(lang)
         val rec = Recognizer(model, 16000f)
         try {
@@ -79,9 +164,13 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
                     rec.acceptWaveForm(buffer, read)
                 }
             }
-            val text = parseText(rec.finalResult).ifBlank { parseText(rec.result) }
-            Log.d(TAG, "ASR 识别「${text.take(16)}」耗时 ${System.currentTimeMillis() - t0}ms")
-            AsrResult(text.trim(), EngineSource.LOCAL)
+            val finalStr = rec.finalResult
+            val json = JSONObject(finalStr)
+            val text = json.optString("text", "").ifBlank {
+                runCatching { JSONObject(rec.result).optString("text", "") }.getOrDefault("")
+            }
+            val avgConf = averageConfidence(finalStr)
+            return Recognized(text.trim(), avgConf)
         } finally {
             rec.close()
         }
@@ -129,11 +218,6 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
         return model
     }
 
-    private fun parseText(json: String): String = try {
-        JSONObject(json).optString("text", "")
-    } catch (_: Exception) {
-        ""
-    }
 }
 
 /** 云端优先，失败自动降级本地 Vosk。任何一环抛异常都能兜住。 */
@@ -152,6 +236,9 @@ class FallbackAsrEngine(
         }
         return local.transcribe(audio, lang)
     }
+
+    /** 自动语言检测：离线路线直接用本地双模型（当前无 Key 时的主路径）。 */
+    suspend fun transcribeAuto(audio: File): AutoAsrResult = local.transcribeAuto(audio)
 
     fun warmUp(lang: Lang) = local.warmUp(lang)
 }
