@@ -1,25 +1,29 @@
 package com.example.translator.engine
 
 import android.content.Context
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
+import com.example.translator.audio.WavWriter
 import com.example.translator.core.CloudConfig
 import com.example.translator.core.EngineSource
 import com.example.translator.core.Lang
-import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.Locale
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * 统一语音输出：
- * - bytes 非空 → 由 AudioPlayer 走蓝牙 A2DP 播放（云端 TTS）
- * - spokenLocally=true → 系统 TTS 已经直接播了（本地兜底）
+ * - bytes 非空 → 由 BluetoothAudioRoute 走蓝牙 A2DP 播放（云端 TTS）
+ * - file 非空 → 内置 TTS 生成的 WAV，同样走蓝牙播放
+ * - spokenLocally=true → 引擎已经自己播了（保留兼容）
  */
 data class SpeechAudio(
     val bytes: ByteArray?,
     val source: EngineSource,
-    val spokenLocally: Boolean = false
+    val spokenLocally: Boolean = false,
+    val file: File? = null
 )
 
 interface TtsEngine {
@@ -44,76 +48,67 @@ class CloudTtsEngine(private val config: CloudConfig) : TtsEngine {
     }
 }
 
-/** 本地 TTS：Android 系统引擎，天然走当前音频输出（蓝牙耳机连上就是它）。 */
+/**
+ * 内置离线 TTS：sherpa-onnx Kokoro 多语言模型，一个模型同时支持中英文。
+ * 不依赖手机系统 TTS 引擎——解决国产 ROM（OPPO 等）没有启用 TTS 引擎导致播报失败的问题。
+ * 模型由 CI 下载到 assets/tts/，首次使用时加载，之后复用。
+ */
 class LocalTtsEngine(private val context: Context) : TtsEngine {
-    private var tts: TextToSpeech? = null
-    private var initOk: Boolean? = null
-    private val initWaiters = mutableListOf<(Boolean) -> Unit>()
+    private var tts: OfflineTts? = null
 
-    private fun ensureEngine(): TextToSpeech {
-        if (tts == null) {
-            initOk = null
-            tts = TextToSpeech(context) { status ->
-                val ok = status == TextToSpeech.SUCCESS
-                initOk = ok
-                initWaiters.toList().forEach { it(ok) }
-                initWaiters.clear()
-            }
+    private val modelDir = "tts"
+
+    private fun ensureTts(): OfflineTts = synchronized(this) {
+        tts ?: run {
+            val config = OfflineTtsConfig(
+                model = OfflineTtsModelConfig(
+                    kokoro = OfflineTtsKokoroModelConfig(
+                        model = "$modelDir/model.onnx",
+                        voices = "$modelDir/voices.bin",
+                        tokens = "$modelDir/tokens.txt",
+                        lexicon = "$modelDir/lexicon-en.txt,$modelDir/lexicon-zh.txt"
+                    ),
+                    numThreads = 2
+                )
+            )
+            OfflineTts(assetManager = context.assets, config = config).also { tts = it }
         }
-        return tts!!
     }
 
-    private suspend fun awaitInit(): Boolean = suspendCancellableCoroutine { cont ->
-        initOk?.let { cont.resume(it); return@suspendCancellableCoroutine }
-        initWaiters.add { ok -> if (cont.isActive) cont.resume(ok) }
+    override suspend fun synthesize(text: String, lang: Lang): SpeechAudio = withContext(Dispatchers.IO) {
+        val engine = ensureTts()
+        // Kokoro 多语言模型按目标语言选说话人；中文侧用中文音色，其余用英文音色。
+        val sid = when (lang) {
+            Lang.ZH -> 14
+            else -> 0
+        }
+        val audio = engine.generate(text, sid = sid, speed = 1.0f)
+        val pcm = floatToPcm16(audio.samples)
+        val wav = File.createTempFile("tts_", ".wav", context.cacheDir)
+        WavWriter.writePcm(wav, pcm, audio.sampleRate)
+        SpeechAudio(null, EngineSource.LOCAL, spokenLocally = false, file = wav)
     }
 
-    override suspend fun synthesize(text: String, lang: Lang): SpeechAudio {
-        val engine = ensureEngine()
-        if (!awaitInit()) throw IllegalStateException("系统 TTS 初始化失败")
-
-        val locale = when (lang) {
-            Lang.ZH -> Locale.SIMPLIFIED_CHINESE
-            Lang.EN -> Locale.US
-            Lang.JA -> Locale.JAPAN
-            Lang.KO -> Locale.KOREA
-            Lang.FR -> Locale.FRANCE
-            Lang.DE -> Locale.GERMANY
-            Lang.ES -> Locale.forLanguageTag("es")
+    /** Float [-1,1] → 16bit little-endian PCM。 */
+    private fun floatToPcm16(samples: FloatArray): ByteArray {
+        val out = ByteArray(samples.size * 2)
+        for (i in samples.indices) {
+            var s = (samples[i] * 32767f).toInt()
+            if (s > 32767) s = 32767
+            if (s < -32768) s = -32768
+            out[i * 2] = (s and 0xFF).toByte()
+            out[i * 2 + 1] = ((s shr 8) and 0xFF).toByte()
         }
-        if (engine.isLanguageAvailable(locale) < TextToSpeech.LANG_AVAILABLE) {
-            throw IllegalStateException("系统不支持该语言 TTS: $lang")
-        }
-        engine.setLanguage(locale)
-
-        return suspendCancellableCoroutine { cont ->
-            val utteranceId = "utt${System.currentTimeMillis()}"
-            engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) {}
-                override fun onDone(id: String?) {
-                    if (cont.isActive && id == utteranceId) {
-                        cont.resume(SpeechAudio(null, EngineSource.LOCAL, true))
-                    }
-                }
-                override fun onError(id: String?) {
-                    if (cont.isActive && id == utteranceId) {
-                        cont.resumeWithException(IllegalStateException("本地 TTS 播放失败"))
-                    }
-                }
-            })
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
-            cont.invokeOnCancellation { runCatching { engine.stop() } }
-        }
+        return out
     }
 
     fun shutdown() {
-        tts?.shutdown()
+        tts?.release()
         tts = null
-        initOk = null
     }
 }
 
-/** 云端优先，失败降级系统 TTS。 */
+/** 云端优先，失败降级内置 TTS。 */
 class FallbackTtsEngine(
     private val cloud: CloudTtsEngine,
     private val local: LocalTtsEngine,
@@ -124,7 +119,7 @@ class FallbackTtsEngine(
             try {
                 return cloud.synthesize(text, lang)
             } catch (t: Throwable) {
-                // 降级到本地
+                // 降级到内置
             }
         }
         return local.synthesize(text, lang)
