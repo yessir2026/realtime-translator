@@ -22,6 +22,7 @@ import com.example.translator.engine.FallbackTtsEngine
 import com.example.translator.engine.LocalAsrEngine
 import com.example.translator.engine.LocalTranslationEngine
 import com.example.translator.engine.LocalTtsEngine
+import com.example.translator.engine.SystemVoiceAsr
 import com.example.translator.signal.SignalingClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,11 +38,12 @@ import kotlinx.coroutines.launch
  *   我说 → 采集 → ASR(我方语言) → 翻译(对方语言) → 发信令给对方
  *   对方说 → 收到信令译文 → 用我方语言 TTS → 蓝牙耳机播放
  *
- * 两种采集模式：
- *  - PTT（按住说话）：AudioCapture 录一段 m4a
- *  - AUTO（自动 VAD）：StreamAudioCapture 持续听，VAD 自动切句
+ * ASR 两条路径：
+ *  - 有 Key：录音文件 → 云端/本地识别（FallbackAsrEngine）
+ *  - 无 Key：SystemVoiceAsr 直接听实时麦克风（SpeechRecognizer 不能识别文件）
  *
- * 播报译文期间对采集做 gate，防止「自己播放的译文被自己录回去」形成自激。
+ * 两种采集模式：PTT（按住说话）、AUTO（连续识别 / VAD 自动切句）。
+ * 播报译文期间暂停拾音，防止自激。
  */
 class TranslationPipeline(
     private val context: Context,
@@ -52,14 +54,16 @@ class TranslationPipeline(
     enum class Mode { PTT, AUTO }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val useCloudAsr get() = cloudConfig.isUsable
 
     private val capture = AudioCapture(context)
     private val audioRoute = BluetoothAudioRoute(context)
+    private val systemAsr = SystemVoiceAsr(context)
     private val streamCapture = StreamAudioCapture(
         context = context,
         config = vadConfig,
         onSpeechStart = { _state.value = PipelineState.Listening() },
-        onSegment = { file, seconds -> handleSegment(file, seconds) }
+        onSegment = { file, seconds -> handleAudioFile(file, seconds) }
     )
 
     private val asr: FallbackAsrEngine by lazy {
@@ -113,21 +117,51 @@ class TranslationPipeline(
     // ---------- PTT 按住说话 ----------
 
     fun startListening() {
-        if (_mode.value != Mode.PTT || capture.isRecording) return
+        if (capture.isRecording) return
+        if (!useCloudAsr) {
+            // 无 Key：直接听实时麦克风
+            _state.value = PipelineState.Listening()
+            systemAsr.start(
+                lang = roomConfig.myLang,
+                continuous = false,
+                onText = { text -> handleText(text) },
+                onError = { msg -> _state.value = PipelineState.Error(msg) }
+            )
+            return
+        }
         capture.start()
         _state.value = PipelineState.Listening()
     }
 
     fun stopListening() {
+        if (!useCloudAsr) {
+            // 松开即让识别器结束本句（结果会在 onResults 回调）
+            systemAsr.finishCurrent()
+            return
+        }
         val segment = capture.stop() ?: return
         val (file, seconds) = segment
-        handleSegment(file, seconds)
+        handleAudioFile(file, seconds)
     }
 
-    // ---------- AUTO 自动 VAD ----------
+    // ---------- AUTO 自动识别 ----------
 
     fun startAuto() {
-        if (_mode.value != Mode.AUTO || autoJob?.isActive == true) return
+        if (autoJob?.isActive == true) return
+        if (!useCloudAsr) {
+            // 无 Key：连续识别，说完一句自动听下一句
+            _state.value = PipelineState.AutoListening
+            systemAsr.start(
+                lang = roomConfig.myLang,
+                continuous = true,
+                onText = { text ->
+                    handleText(text)
+                    _state.value = PipelineState.AutoListening
+                },
+                onError = { msg -> _state.value = PipelineState.Error(msg) }
+            )
+            return
+        }
         _state.value = PipelineState.AutoListening
         autoJob = scope.launch {
             streamCapture.start()
@@ -135,6 +169,11 @@ class TranslationPipeline(
     }
 
     fun stopAuto() {
+        if (!useCloudAsr) {
+            systemAsr.stop()
+            _state.value = PipelineState.Idle
+            return
+        }
         streamCapture.stop()
         autoJob?.cancel()
         autoJob = null
@@ -144,52 +183,77 @@ class TranslationPipeline(
     private fun stopAll() {
         if (capture.isRecording) capture.discard()
         streamCapture.stop()
+        systemAsr.stop()
         autoJob?.cancel()
         autoJob = null
         _state.value = PipelineState.Idle
     }
 
-    /** 一段音频（无论来自 PTT 还是 VAD）走同一条识别→翻译→发送链路。 */
-    private fun handleSegment(audioFile: java.io.File, seconds: Float) {
+    /** 云端路径：录音文件 → ASR → 后续链路。 */
+    private fun handleAudioFile(audioFile: java.io.File, seconds: Float) {
         _state.value = PipelineState.Recognizing(seconds)
         scope.launch {
             runCatching {
                 val recognized = asr.transcribe(audioFile, roomConfig.myLang)
-                _state.value = PipelineState.Translating(recognized.text)
-
-                val translated = translator.translate(
-                    recognized.text, roomConfig.myLang, roomConfig.otherLang
+                handleTextInternal(
+                    text = recognized.text,
+                    asrSource = recognized.source
                 )
-
-                signaling.sendTranslation(
-                    roomConfig,
-                    TranslatePayload(
-                        original = recognized.text,
-                        translated = translated.text,
-                        fromLang = roomConfig.myLang.code,
-                        toLang = roomConfig.otherLang.code
-                    )
-                )
-
-                // 自己也播一遍译文便于自检；gate 防止这句被自己录回去
-                speak(translated.text, roomConfig.otherLang)
-
-                val event = TranslationEvent(
-                    direction = Direction.MY_TO_OTHER,
-                    original = recognized.text,
-                    translated = translated.text,
-                    asrSource = recognized.source,
-                    mtSource = translated.source,
-                    ttsSource = EngineSource.CLOUD
-                )
-                _history.value = listOf(event) + _history.value
-                if (_mode.value == Mode.AUTO) _state.value = PipelineState.AutoListening
-                else _state.value = PipelineState.Idle
             }.onFailure { e ->
-                _state.value = PipelineState.Error(e.message ?: "处理失败")
+                _state.value = PipelineState.Error(e.message ?: "识别失败")
             }.also {
                 audioFile.delete()
             }
+        }
+    }
+
+    /** 本地实时识别路径的入口。 */
+    private fun handleText(text: String) {
+        if (text.isBlank()) return
+        _state.value = PipelineState.Translating(text)
+        scope.launch {
+            handleTextInternal(text, EngineSource.LOCAL)
+            // 兜底：无论翻译/发送是否失败，都恢复连续拾音，避免 paused 卡死
+            if (!useCloudAsr && _mode.value == Mode.AUTO) {
+                systemAsr.resumeAfterPlayback()
+            }
+        }
+    }
+
+    /** 识别文字之后的公共链路：翻译 → 发送 → 播报 → 记录。 */
+    private suspend fun handleTextInternal(text: String, asrSource: EngineSource) {
+        runCatching {
+            _state.value = PipelineState.Translating(text)
+            val translated = translator.translate(
+                text, roomConfig.myLang, roomConfig.otherLang
+            )
+
+            signaling.sendTranslation(
+                roomConfig,
+                TranslatePayload(
+                    original = text,
+                    translated = translated.text,
+                    fromLang = roomConfig.myLang.code,
+                    toLang = roomConfig.otherLang.code
+                )
+            )
+
+            // 自己也播一遍译文便于自检；gate 防止这句被自己录回去
+            speak(translated.text, roomConfig.otherLang)
+
+            val event = TranslationEvent(
+                direction = Direction.MY_TO_OTHER,
+                original = text,
+                translated = translated.text,
+                asrSource = asrSource,
+                mtSource = translated.source,
+                ttsSource = EngineSource.CLOUD
+            )
+            _history.value = listOf(event) + _history.value
+            if (_mode.value == Mode.AUTO) _state.value = PipelineState.AutoListening
+            else _state.value = PipelineState.Idle
+        }.onFailure { e ->
+            _state.value = PipelineState.Error(e.message ?: "处理失败")
         }
     }
 
@@ -210,24 +274,31 @@ class TranslationPipeline(
         }.onFailure { e ->
             _state.value = PipelineState.Error(e.message ?: "播放对方语音失败")
         }
-        if (_mode.value == Mode.AUTO && streamCapture.isRunning) {
+        if (_mode.value == Mode.AUTO && (useCloudAsr && streamCapture.isRunning || !useCloudAsr)) {
             _state.value = PipelineState.AutoListening
         } else {
             _state.value = PipelineState.Idle
         }
     }
 
-    /** TTS 播报：播前 gate 采集，播后解除。云端的音频走蓝牙 A2DP，本地 TTS 走系统当前输出。 */
+    /** TTS 播报：播前暂停拾音，播后恢复。 */
     private suspend fun speak(text: String, lang: Lang) {
-        val needGate = _mode.value == Mode.AUTO
-        if (needGate) streamCapture.setGated(true)
+        if (!useCloudAsr) {
+            systemAsr.pauseForPlayback()
+        } else if (_mode.value == Mode.AUTO) {
+            streamCapture.setGated(true)
+        }
         try {
             val audio = tts.synthesize(text, lang)
             if (!audio.spokenLocally && audio.bytes != null) {
                 audioRoute.playBytes(audio.bytes)
             }
         } finally {
-            if (needGate) streamCapture.setGated(false)
+            if (!useCloudAsr) {
+                systemAsr.resumeAfterPlayback()
+            } else if (_mode.value == Mode.AUTO) {
+                streamCapture.setGated(false)
+            }
         }
     }
 
@@ -235,6 +306,7 @@ class TranslationPipeline(
 
     fun release() {
         stopAll()
+        systemAsr.release()
         signaling.disconnect()
     }
 }

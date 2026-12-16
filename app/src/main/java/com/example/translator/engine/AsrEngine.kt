@@ -9,7 +9,9 @@ import android.speech.SpeechRecognizer
 import com.example.translator.core.CloudConfig
 import com.example.translator.core.EngineSource
 import com.example.translator.core.Lang
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
