@@ -1,0 +1,8 @@
+{
+  "name": "translator-signaling",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minimal WebSocket relay for the two-party translation app",
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

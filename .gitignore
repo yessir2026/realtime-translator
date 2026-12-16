@@ -1,0 +1,17 @@
+# Gradle / Android 构建产物
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+
+# 不要忽略 wrapper jar（云端编译必需）
+!gradle/wrapper/gradle-wrapper.jar
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 服务器依赖
+server/node_modules/

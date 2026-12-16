@@ -1,0 +1,80 @@
+package com.example.translator.engine
+
+import com.example.translator.core.CloudConfig
+import com.squareup.moshi.Json
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import com.squareup.moshi.Moshi
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody
+import retrofit2.Retrofit
+import retrofit2.converter.moshi.MoshiConverterFactory
+import retrofit2.http.Body
+import retrofit2.http.Header
+import retrofit2.http.Multipart
+import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.Streaming
+
+/** OpenAI 兼容协议的精简接口。只声明本项目用到的三个端点。 */
+interface CloudApi {
+
+    @Multipart
+    @POST("audio/transcriptions")
+    suspend fun transcribe(
+        @Header("Authorization") auth: String,
+        @Part("model") model: okhttp3.RequestBody,
+        @Part("language") language: okhttp3.RequestBody,
+        @Part("response_format") responseFormat: okhttp3.RequestBody,
+        @Part file: MultipartBody.Part
+    ): AsrResponse
+
+    @POST("chat/completions")
+    suspend fun chat(
+        @Header("Authorization") auth: String,
+        @Body request: ChatRequest
+    ): ChatResponse
+
+    @Streaming
+    @POST("audio/speech")
+    suspend fun speech(
+        @Header("Authorization") auth: String,
+        @Body request: SpeechRequest
+    ): ResponseBody
+}
+
+/** 共享工厂：统一 baseUrl 与 Moshi 配置，避免三处重复建设。 */
+object CloudApiFactory {
+    fun create(config: CloudConfig): CloudApi {
+        val moshi = Moshi.Builder()
+            .add(KotlinJsonAdapterFactory())
+            .build()
+        val base = config.baseUrl.let { if (it.endsWith("/")) it else "$it/" }
+        return Retrofit.Builder()
+            .baseUrl(base)
+            .addConverterFactory(MoshiConverterFactory.create(moshi))
+            .build()
+            .create(CloudApi::class.java)
+    }
+}
+
+data class AsrResponse(val text: String)
+
+data class ChatRequest(
+    val model: String,
+    val messages: List<ChatMessage>,
+    val temperature: Double = 0.2,
+    @Json(name = "max_tokens") val maxTokens: Int = 512
+)
+
+data class ChatMessage(val role: String, val content: String)
+
+data class ChatResponse(val choices: List<ChatChoice>)
+
+data class ChatChoice(val message: ChatMessage)
+
+data class SpeechRequest(
+    val model: String,
+    val input: String,
+    val voice: String,
+    @Json(name = "response_format") val responseFormat: String = "mp3"
+)
