@@ -15,6 +15,20 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // 只保留主流 ABI，减小含离线模型的 APK 体积
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt")
+        }
+        // Vosk 的 .so 不能压缩
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     buildTypes {
@@ -32,6 +46,11 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+
+    // Vosk 模型文件不能被 aapt 压缩，否则解压后数据损坏
+    androidResources {
+        noCompress += listOf("mdl", "fst", "int", "conf", "stats", "mat", "dubm", "ie", "uuid")
     }
 }
 
@@ -60,6 +79,10 @@ dependencies {
 
     // 本地兜底：翻译模型（离线下载后可用）
     implementation("com.google.mlkit:translate:17.0.3")
+
+    // 离线语音识别 Vosk（无 Key 时的主力 ASR）
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    implementation("com.alphacephei:vosk-android:0.3.47")
 
     // 双人信令（WebSocket）复用上面的 okhttp，无需重复声明
 }

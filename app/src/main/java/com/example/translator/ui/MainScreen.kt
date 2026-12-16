@@ -87,7 +87,7 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
                     Text(if (active) "停止自动对话" else "开始自动对话（VAD 免按键）", fontSize = 16.sp)
                 }
                 Text(
-                    "连续识别：说完自动识别下一句；播报译文时暂停拾音防自激。未填 Key 时用系统语音识别（需手机联网）。",
+                    "说话自动识别，停 0.3 秒自动切句；播报译文时暂停拾音。无 Key 时用内置离线识别（首次需加载模型）。",
                     fontSize = 12.sp
                 )
             }
