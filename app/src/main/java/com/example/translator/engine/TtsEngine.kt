@@ -79,7 +79,7 @@ class LocalTtsEngine(private val context: Context) : TtsEngine {
             Lang.KO -> Locale.KOREA
             Lang.FR -> Locale.FRANCE
             Lang.DE -> Locale.GERMANY
-            Lang.ES -> Locale.SPANISH
+            Lang.ES -> Locale.forLanguageTag("es")
         }
         if (engine.isLanguageAvailable(locale) < TextToSpeech.LANG_AVAILABLE) {
             throw IllegalStateException("系统不支持该语言 TTS: $lang")

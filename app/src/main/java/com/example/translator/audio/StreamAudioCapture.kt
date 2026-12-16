@@ -64,7 +64,7 @@ class StreamAudioCapture(
 
         // 挂 AEC 到同一 audio session
         if (AcousticEchoCanceler.isAvailable()) {
-            aec = AcousticEchoCanceler.create(record.audioSessionId)?.apply { isEnabled = true }
+            aec = AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true }
         }
         vad.reset()
         record.startRecording()
