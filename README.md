@@ -18,8 +18,10 @@ server/       信令服务器（Node.js + ws）
 ## 跑起来（4 步）
 
 1. **填配置**：`core/AppSettings.kt`
-   - `cloud.apiKey` 填 OpenAI 兼容服务的 Key（OpenAI / DeepSeek / 通义 / 智谱均可）
+   - `cloud.apiKey` 可留空：此时全链路离线——语音识别用内置 Vosk（中/英各一套小模型，按 `myLang` 自动选），翻译用 ML Kit 离线模型，播报用系统 TTS。首次启动会自动解压模型（约 1~2 秒），之后复用。
+   - 如需更高准确率，把 `cloud.apiKey` 填 OpenAI 兼容服务的 Key（OpenAI / DeepSeek / 通义 / 智谱均可），云端优先、失败自动降级离线。
    - `cloud.baseUrl` / `chatModel` / `asrModel` / `ttsModel` 按供应商改
+   - `room.myLang` 决定本机用哪套语音模型：中文侧 `ZH`、英文侧 `EN`
    - `room.serverUrl` 改成信令服务器所在机器的局域网 IP
 
 2. **起信令服务器**：
