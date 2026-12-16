@@ -23,17 +23,22 @@ class BluetoothAudioRoute(private val context: Context) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
 
-    /** 是否连着 A2DP 蓝牙耳机（音乐/媒体通道）。 */
+    /**
+     * 是否连着 A2DP 蓝牙耳机（音乐/媒体通道）。
+     * 注意：部分厂商 ROM（如 OPPO/联发科）的 getConnectedDevices 对某些 profile
+     * 会抛 IllegalArgumentException("Profile not supported")，而非 SecurityException，
+     * 因此这里必须捕获所有 Exception，避免界面查询状态时崩溃。
+     */
     fun isA2dpConnected(): Boolean = try {
         bluetoothManager.getConnectedDevices(BluetoothProfile.A2DP).isNotEmpty()
-    } catch (_: SecurityException) {
+    } catch (_: Exception) {
         false
     }
 
-    /** 是否连着 SCO 蓝牙耳机（通话通道）。 */
+    /** 是否连着 SCO 蓝牙耳机（通话通道）。同样捕获所有异常以兼容厂商 ROM。 */
     fun isScoConnected(): Boolean = try {
         bluetoothManager.getConnectedDevices(BluetoothProfile.HEADSET).isNotEmpty()
-    } catch (_: SecurityException) {
+    } catch (_: Exception) {
         false
     }
 
@@ -41,19 +46,24 @@ class BluetoothAudioRoute(private val context: Context) {
 
     /** 若只有 SCO 连接（老式耳机/车机），开启 SCO 让 TTS 走通话通道。 */
     fun ensureOutputRoute() {
-        if (isA2dpConnected()) return
-        if (isScoConnected()) {
-            audioManager.isBluetoothScoOn = true
-            audioManager.startBluetoothSco()
+        runCatching {
+            if (isA2dpConnected()) return
+            if (isScoConnected()) {
+                audioManager.isBluetoothScoOn = true
+                audioManager.startBluetoothSco()
+            }
         }
     }
 
-    fun routeDescription(): String = when {
-        isA2dpConnected() && audioManager.isBluetoothA2dpOn -> "蓝牙耳机（媒体音频）"
-        isScoConnected() && audioManager.isBluetoothScoOn -> "蓝牙耳机（通话音频）"
-        audioManager.isSpeakerphoneOn -> "手机扬声器"
-        else -> "默认输出"
-    }
+    /** 界面展示用；任何异常都降级为默认输出，绝不让状态查询把界面搞崩。 */
+    fun routeDescription(): String = runCatching {
+        when {
+            isA2dpConnected() && audioManager.isBluetoothA2dpOn -> "蓝牙耳机（媒体音频）"
+            isScoConnected() && audioManager.isBluetoothScoOn -> "蓝牙耳机（通话音频）"
+            audioManager.isSpeakerphoneOn -> "手机扬声器"
+            else -> "默认输出"
+        }
+    }.getOrDefault("默认输出")
 
     /** 播放一段音频字节（来自云端 TTS），自动走当前媒体输出（蓝牙耳机）。 */
     suspend fun playBytes(bytes: ByteArray) {
