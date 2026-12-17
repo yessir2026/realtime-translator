@@ -80,11 +80,7 @@ dependencies {
     // 本地兜底：翻译模型（离线下载后可用）
     implementation("com.google.mlkit:translate:17.0.3")
 
-    // 离线语音识别 Vosk（无 Key 时的主力 ASR）
-    implementation("net.java.dev.jna:jna:5.13.0@aar")
-    implementation("com.alphacephei:vosk-android:0.3.47")
-
-    // 内置离线 TTS（不依赖系统 TTS 引擎，解决国产 ROM 无引擎的问题）
+    // 内置离线 ASR + TTS（sherpa-onnx：SenseVoice 识别 + Kokoro 合成，均不依赖系统引擎）
     implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.4")
 
     // 双人信令（WebSocket）复用上面的 okhttp，无需重复声明
