@@ -49,12 +49,15 @@ sealed class PipelineState {
 data class CloudConfig(
     val baseUrl: String = "https://api.openai.com/v1/",
     val apiKey: String = "",
-    val asrModel: String = "whisper-1",
-    val chatModel: String = "gpt-4o-mini",
-    val ttsModel: String = "tts-1",
-    val ttsVoice: String = "alloy"
+    val asrModel: String = "Qwen/Qwen3-ASR-1.7B",
+    val chatModel: String = "Qwen/Qwen2.5-7B-Instruct",
+    val ttsModel: String = "FunAudioLLM/CosyVoice2-0.5B",
+    val ttsVoice: String = "FunAudioLLM/CosyVoice2-0.5B:alex",
+    // 对方语言：说中文时翻成这门语言（EN/ES）。说外语时一律翻成中文给自己听。
+    val partnerLangCode: String = "en"
 ) {
     val isUsable: Boolean get() = apiKey.isNotBlank() && baseUrl.isNotBlank()
+    val partnerLang: Lang get() = Lang.fromCode(partnerLangCode)
 }
 
 /** 房间/角色配置。role=A 说 myLang，role=B 说 otherLang。 */
