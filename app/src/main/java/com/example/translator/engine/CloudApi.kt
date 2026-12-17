@@ -23,7 +23,7 @@ interface CloudApi {
     suspend fun transcribe(
         @Header("Authorization") auth: String,
         @Part("model") model: okhttp3.RequestBody,
-        @Part("language") language: okhttp3.RequestBody,
+        @Part("language") language: okhttp3.RequestBody?,
         @Part("response_format") responseFormat: okhttp3.RequestBody,
         @Part file: MultipartBody.Part
     ): AsrResponse
