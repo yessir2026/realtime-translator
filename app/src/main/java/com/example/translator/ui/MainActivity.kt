@@ -38,17 +38,25 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 Surface {
                     var showSettings by remember { mutableStateOf(false) }
-                    if (showSettings) {
-                        SettingsScreen(
-                            initial = SettingsStore.load(this@MainActivity),
-                            onSave = { config ->
-                                SettingsStore.save(this@MainActivity, config)
+                    var showPhoto by remember { mutableStateOf(false) }
+                    val config = SettingsStore.load(this@MainActivity)
+                    when {
+                        showSettings -> SettingsScreen(
+                            initial = config,
+                            onSave = { newConfig ->
+                                SettingsStore.save(this@MainActivity, newConfig)
                                 recreate()   // 重建 Activity，让新配置重新注入所有引擎
                             },
                             onBack = { showSettings = false }
                         )
-                    } else {
-                        MainScreen(onOpenSettings = { showSettings = true })
+                        showPhoto -> PhotoTranslateScreen(
+                            config = config,
+                            onBack = { showPhoto = false }
+                        )
+                        else -> MainScreen(
+                            onOpenSettings = { showSettings = true },
+                            onOpenPhoto = { showPhoto = true }
+                        )
                     }
                 }
             }
