@@ -77,6 +77,9 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-moshi:2.11.0")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
 
+    // 图片预览（拍照翻译）
+    implementation("io.coil-kt:coil-compose:2.6.0")
+
     // 本地兜底：翻译模型（离线下载后可用）
     implementation("com.google.mlkit:translate:17.0.3")
 
