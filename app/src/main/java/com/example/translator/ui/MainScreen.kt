@@ -14,6 +14,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -32,11 +33,15 @@ import com.example.translator.core.PipelineState
 import com.example.translator.pipeline.TranslationPipeline
 
 @Composable
-fun MainScreen(vm: MainViewModel = viewModel()) {
+fun MainScreen(
+    vm: MainViewModel = viewModel(),
+    onOpenSettings: () -> Unit = {}
+) {
     val state by vm.state.collectAsState()
     val history by vm.history.collectAsState()
     val mode by vm.mode.collectAsState()
     var pressing by remember { mutableStateOf(false) }
+    val cloudOn = vm.currentCloudConfig().isUsable
 
     Column(
         modifier = Modifier
@@ -44,7 +49,15 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("即时翻译 · 中英双向自动互译", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(
+                "即时翻译 · 中英双向自动互译",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedButton(onClick = onOpenSettings) { Text("设置") }
+        }
 
         Card(
             colors = CardDefaults.cardColors(
@@ -55,6 +68,10 @@ fun MainScreen(vm: MainViewModel = viewModel()) {
             Column(Modifier.padding(12.dp)) {
                 Text("音频输出：${vm.routeDescription()}", fontSize = 13.sp)
                 Text("状态：${stateLabel(state)}", fontSize = 13.sp)
+                Text(
+                    if (cloudOn) "云端：已启用（翻译/播报走大模型）" else "云端：未启用（纯离线）",
+                    fontSize = 13.sp
+                )
             }
         }
 
