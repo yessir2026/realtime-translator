@@ -34,12 +34,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 核心编排（单机双向互译）：
- *   每段语音 → VAD/PTT 采集 → 自动检测语言（中/英） → 翻译成另一种语言 → 本机 TTS 播报
- *     - 检测到中文：中文→英文，英文译文播给对方听
- *     - 检测到英文：英文→中文，中文译文通过蓝牙耳机播给我听
+ * 核心编排（单机多语言互译）：
+ *   每段语音 → VAD/PTT 采集 → 自动检测语言 → 翻译 → 播报（西语只出文字）
+ *     - 检测到中文：中文→对方语言（英文/西文，设置页可切）
+ *     - 检测到外文：外文→中文，中文译文播给我听
  *
- * 语言不再编译期写死：由 LocalAsrEngine.transcribeAuto 用 SenseVoice 识别，自带语言标签判定。
+ * 有 Key 时识别走云端 Qwen3-ASR（支持中英西日韩等 52 语，自带 language 字段），
+ * 无 Key 时降级本地 SenseVoice（仅中英日韩粤）。语言不再编译期写死。
  * 两种采集模式：PTT（按住说话录 m4a/wav）、AUTO（VAD 自动切句生成 WAV）。
  * 播报译文期间对采集 gate，防止自激。房间信令保留：双机场景仍可把译文发给对方。
  */
@@ -102,14 +103,20 @@ class TranslationPipeline(
         scope.launch {
             signaling.incoming.collect { payload -> playIncoming(payload) }
         }
-        // 后台并行预热离线引擎：SenseVoice 单模型（自带中英语言检测）+ 双向翻译 + TTS。
-        // 无 Key 时首句不再等待模型加载（可达数秒）。
+        // 后台并行预热离线引擎：SenseVoice（无 Key 时的兜底识别）+ 双向翻译 + TTS。
+        // 有 Key 时识别走云端 Qwen3-ASR，无需本地模型，但预热兜底不亏。
         scope.launch(Dispatchers.IO) {
-            Log.d(TAG, "开始预热离线引擎（中英双向）")
+            Log.d(TAG, "开始预热离线引擎（对方语言=${cloudConfig.partnerLang.code}）")
             val t0 = System.currentTimeMillis()
             runCatching { asr.warmUp() }
             runCatching { translator.warmUp(Lang.ZH, Lang.EN) }
             runCatching { translator.warmUp(Lang.EN, Lang.ZH) }
+            // 对方语言是西语时预热中↔西两个方向，避免首句等待 ML Kit 下载西语模型
+            val partner = cloudConfig.partnerLang
+            if (partner != Lang.EN) {
+                runCatching { translator.warmUp(Lang.ZH, partner) }
+                runCatching { translator.warmUp(partner, Lang.ZH) }
+            }
             runCatching { tts.warmUp() }
             Log.d(TAG, "离线引擎预热完成，共 ${System.currentTimeMillis() - t0}ms")
         }
@@ -178,9 +185,12 @@ class TranslationPipeline(
                 }
                 _state.value = PipelineState.Translating(auto.text)
 
-                // 2) 方向由检测结果决定：中文→英文，英文→中文
+                // 2) 方向由检测结果决定：
+                //    说中文 → 翻成「对方语言」（英文/西文，设置页可切）
+                //    说外文 → 翻成中文给自己听
                 val from = auto.lang
-                val to = if (from == Lang.ZH) Lang.EN else Lang.ZH
+                val partner = cloudConfig.partnerLang
+                val to = if (from == Lang.ZH) partner else Lang.ZH
                 val translated = translator.translate(auto.text, from, to)
                 val tMt = System.currentTimeMillis()
                 if (translated.text.isBlank()) {
@@ -202,12 +212,17 @@ class TranslationPipeline(
                     )
                 )
 
-                // 4) 本机播报译文：译文语言=目标语言，中文侧听中文、英文侧听英文
-                speak(translated.text, to)
+                // 4) 本机播报译文：中文/英文照常发音；西语端上没有地道音色，只出文字不播报。
+                val speakable = to != Lang.ES
+                if (speakable) {
+                    speak(translated.text, to)
+                } else {
+                    Log.d(TAG, "目标语言为西语，只显示文字不播报（无可用西语音色）")
+                }
                 val tEnd = System.currentTimeMillis()
                 Log.d(
                     TAG,
-                    "整句 ${from.code}→${to.code} 端到端 ${tEnd - t0}ms = ASR ${tAsr - t0} + 翻译 ${tMt - tAsr} + 播报 ${tEnd - tMt}"
+                    "整句 ${from.code}→${to.code} 端到端 ${tEnd - t0}ms = ASR ${tAsr - t0} + 翻译 ${tMt - tAsr} + 播报 ${tEnd - tMt} 播报=$speakable"
                 )
 
                 val event = TranslationEvent(
@@ -216,7 +231,7 @@ class TranslationPipeline(
                     translated = translated.text,
                     asrSource = auto.source,
                     mtSource = translated.source,
-                    ttsSource = EngineSource.LOCAL
+                    ttsSource = if (speakable) translated.source else EngineSource.LOCAL
                 )
                 _history.value = listOf(event) + _history.value
                 if (_mode.value == Mode.AUTO) _state.value = PipelineState.AutoListening
