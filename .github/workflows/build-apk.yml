@@ -51,6 +51,31 @@ jobs:
           echo "=== assets/tts ==="
           ls -lh "$DEST/"
 
+      # 内置离线 ASR 模型：SenseVoice int8（中英日韩粤单模型，自带语言检测，约 230MB）
+      - name: 下载离线 ASR 模型到 assets
+        run: |
+          set -e
+          # 移除旧的 Vosk 模型（已被 SenseVoice 取代），避免 APK 多打包 134MB
+          rm -rf "$GITHUB_WORKSPACE/app/src/main/assets/vosk-model-small-cn-0.22" \
+                 "$GITHUB_WORKSPACE/app/src/main/assets/vosk-model-small-en-us-0.15"
+          DEST="$GITHUB_WORKSPACE/app/src/main/assets/asr"
+          mkdir -p "$DEST"
+          cd /tmp
+          curl -sSL --retry 3 -o sensevoice.tar.bz2 \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2"
+          tar -xf sensevoice.tar.bz2
+          D=$(find /tmp -maxdepth 1 -type d -name '*sense-voice*' | head -1)
+          echo "模型目录: $D"
+          echo "=== 包内文件 ==="
+          find "$D" -maxdepth 2 -type f -printf '%p %s bytes\n'
+          # 动态定位模型文件（不同发布包可能带 .int8 后缀），统一命名为代码期望的名字
+          MODEL_FILE=$(find "$D" -maxdepth 2 -type f \( -name 'model.int8.onnx' -o -name 'model.onnx' \) | head -1)
+          TOKENS_FILE=$(find "$D" -maxdepth 2 -type f -name 'tokens.txt' | head -1)
+          test -n "$MODEL_FILE" && cp "$MODEL_FILE" "$DEST/model.int8.onnx"
+          test -n "$TOKENS_FILE" && cp "$TOKENS_FILE" "$DEST/tokens.txt"
+          echo "=== assets/asr ==="
+          ls -lh "$DEST/"
+
       - name: 编译 Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
