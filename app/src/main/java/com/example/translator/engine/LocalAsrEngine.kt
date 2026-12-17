@@ -55,11 +55,21 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
             if (n > 0) (sum / n).toFloat() else 0f
         } catch (_: Exception) { 0f }
 
+        private fun countCjk(s: String): Int {
+            var n = 0
+            for (ch in s) if (ch.code in 0x4E00..0x9FFF) n++
+            return n
+        }
+
+        private fun countLatin(s: String): Int {
+            var n = 0
+            for (ch in s) if (ch in 'a'..'z' || ch in 'A'..'Z') n++
+            return n
+        }
+
         private fun cjkRatio(s: String): Float {
             if (s.isEmpty()) return 0f
-            var cjk = 0
-            for (ch in s) if (ch.code in 0x4E00..0x9FFF) cjk++
-            return cjk.toFloat() / s.length
+            return countCjk(s).toFloat() / s.length
         }
 
         private fun latinRatio(s: String): Float {
@@ -117,12 +127,19 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
 
         val zhText = zh?.text.orEmpty().trim()
         val enText = en?.text.orEmpty().trim()
-        // 汉字比例、拉丁字母比例，用来区分「同一段英文被中文模型误拼出汉字」这类误判。
+        // 字符构成纯度 + 内容量共同判决。
+        // 关键教训：短词时中英两路纯度都可能是 1.0（如「来」vs「hello」），
+        // 只看纯度会永远偏向中文。加入「内容量」——英文一个词由多个字母组成，
+        // 按字母数/2 折算成与汉字可比的单位，谁的实质内容更多就更可能是正确语言。
         val zhCjk = cjkRatio(zhText)
         val enLatin = latinRatio(enText)
-        // 字符构成占比主导判决，置信度只做加权；即便 conf 缺失也能正确区分中英。
-        val zhScore = (0.4f + (zh?.avgConf ?: 0f)) * zhCjk
-        val enScore = (0.4f + (en?.avgConf ?: 0f)) * enLatin
+        val zhChars = countCjk(zhText).toFloat()
+        val enLetters = countLatin(enText).toFloat()
+        val zhConf = zh?.avgConf ?: 0f
+        val enConf = en?.avgConf ?: 0f
+        // 得分 = 内容量 × 纯度 × (1 + 置信度)。置信度读不到时为 0，不影响相对比较。
+        val zhScore = zhChars * zhCjk * (1f + zhConf)
+        val enScore = (enLetters / 2f) * enLatin * (1f + enConf)
 
         val picked: Lang
         val pickedText: String
@@ -142,8 +159,8 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
         Log.d(
             TAG,
             "自动检测=${picked.code}「${pickedText.take(16)}」耗时 ${System.currentTimeMillis() - t0}ms " +
-                "| ZH(${zhCjk},conf=${"%.2f".format(zh?.avgConf ?: 0f)})「${zhText.take(12)}」 " +
-                "| EN(${enLatin},conf=${"%.2f".format(en?.avgConf ?: 0f)})「${enText.take(12)}」"
+                "| ZH score=${"%.2f".format(zhScore)} (${zhChars}字,纯${"%.2f".format(zhCjk)},conf=${"%.2f".format(zhConf)})「${zhText.take(12)}」 " +
+                "| EN score=${"%.2f".format(enScore)} (${enLetters}字母,纯${"%.2f".format(enLatin)},conf=${"%.2f".format(enConf)})「${enText.take(12)}」"
         )
         AutoAsrResult(pickedText, picked, EngineSource.LOCAL)
     }
@@ -165,6 +182,7 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
                 }
             }
             val finalStr = rec.finalResult
+            if (finalStr.isNotBlank()) Log.d(TAG, "RAW[${lang.code}] ${finalStr.take(400)}")
             val json = JSONObject(finalStr)
             val text = json.optString("text", "").ifBlank {
                 runCatching { JSONObject(rec.result).optString("text", "") }.getOrDefault("")

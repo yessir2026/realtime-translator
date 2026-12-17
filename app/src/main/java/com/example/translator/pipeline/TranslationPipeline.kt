@@ -184,6 +184,13 @@ class TranslationPipeline(
                 val to = if (from == Lang.ZH) Lang.EN else Lang.ZH
                 val translated = translator.translate(auto.text, from, to)
                 val tMt = System.currentTimeMillis()
+                if (translated.text.isBlank()) {
+                    // 语气词/单字翻译后可能为空，跳过播报，避免空 WAV 让播放器报 status=0x1。
+                    Log.d(TAG, "译文为空，跳过播报：原文「${auto.text}」")
+                    if (_mode.value == Mode.AUTO) _state.value = PipelineState.AutoListening
+                    else _state.value = PipelineState.Idle
+                    return@runCatching
+                }
 
                 // 3) 房间信令：双机场景把译文发给对方（单机时服务器连不上也不影响本机播报）
                 signaling.sendTranslation(
@@ -250,6 +257,10 @@ class TranslationPipeline(
 
     /** TTS 播报：播前 gate 采集，播后解除。 */
     private suspend fun speak(text: String, lang: Lang) {
+        if (text.isBlank()) {
+            Log.w(TAG, "speak 收到空文本，跳过")
+            return
+        }
         val needGate = _mode.value == Mode.AUTO
         if (needGate) streamCapture.setGated(true)
         val t0 = System.currentTimeMillis()
