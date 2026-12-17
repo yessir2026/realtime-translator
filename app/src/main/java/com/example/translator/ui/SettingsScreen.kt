@@ -15,6 +15,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +48,7 @@ fun SettingsScreen(
     var chatModel by remember { mutableStateOf(initial.chatModel) }
     var ttsModel by remember { mutableStateOf(initial.ttsModel) }
     var ttsVoice by remember { mutableStateOf(initial.ttsVoice) }
+    var partnerLangCode by remember { mutableStateOf(initial.partnerLangCode) }
     var showKey by remember { mutableStateOf(false) }
 
     val enabled = apiKey.isNotBlank() && baseUrl.isNotBlank()
@@ -70,15 +72,15 @@ fun SettingsScreen(
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(
-                    if (enabled) "云端已启用：翻译/播报优先走大模型，失败自动降级本地"
-                    else "云端未启用（未填 Key）：全部走本地离线引擎，识别/翻译/TTS 均不联网",
+                    if (enabled) "云端已启用：识别用 Qwen3-ASR（中英西日韩等 52 语），翻译/播报走大模型，失败自动降级本地"
+                    else "云端未启用（未填 Key）：本地识别仅支持中英日韩粤，无西班牙语——要西语必须填 Key",
                     fontSize = 13.sp
                 )
             }
         }
 
         Text(
-            "不填 Key 也能正常用（纯离线）。填了 Key 后翻译质量和播报音色会明显提升。识别固定走本地 SenseVoice（自带语言判断，最可靠）。",
+            "不填 Key 可纯离线用中英互译。填 Key 后识别升级为 Qwen3-ASR，支持西班牙语等 52 种语言自动检测。说明：对方说西语会翻成中文播报；你说中文翻成西语时只显示文字（端上没有地道西语音色）。",
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
@@ -89,6 +91,7 @@ fun SettingsScreen(
                 chatModel = SettingsStore.SILICONFLOW.chatModel
                 ttsModel = SettingsStore.SILICONFLOW.ttsModel
                 ttsVoice = SettingsStore.SILICONFLOW.ttsVoice
+                partnerLangCode = SettingsStore.SILICONFLOW.partnerLangCode
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -97,7 +100,7 @@ fun SettingsScreen(
 
         OutlinedTextField(
             value = apiKey, onValueChange = { apiKey = it },
-            label = { Text("API Key（sk- 开头）") },
+            label = { Text("API Key（sk- 或 pk- 开头）") },
             placeholder = { Text("留空则纯离线") },
             singleLine = true,
             visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
@@ -117,9 +120,36 @@ fun SettingsScreen(
         )
         OutlinedTextField(
             value = asrModel, onValueChange = { asrModel = it },
-            label = { Text("语音识别模型 asrModel") },
+            label = { Text("语音识别模型 asrModel（要西语用 Qwen/Qwen3-ASR-1.7B）") },
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
+
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("对方语言（你说中文时翻成哪门语言）", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "对方说外文时一律翻成中文给你听，不受此项影响。",
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = partnerLangCode == "en",
+                        onClick = { partnerLangCode = "en" },
+                        label = { Text("英文") }
+                    )
+                    FilterChip(
+                        selected = partnerLangCode == "es",
+                        onClick = { partnerLangCode = "es" },
+                        label = { Text("西语（只出文字）") }
+                    )
+                }
+            }
+        }
         OutlinedTextField(
             value = chatModel, onValueChange = { chatModel = it },
             label = { Text("翻译模型 chatModel") },
@@ -158,7 +188,8 @@ fun SettingsScreen(
                         CloudConfig(
                             baseUrl = baseUrl, apiKey = apiKey,
                             asrModel = asrModel, chatModel = chatModel,
-                            ttsModel = ttsModel, ttsVoice = ttsVoice
+                            ttsModel = ttsModel, ttsVoice = ttsVoice,
+                            partnerLangCode = partnerLangCode
                         )
                     )
                 },
