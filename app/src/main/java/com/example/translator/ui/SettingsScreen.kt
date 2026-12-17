@@ -49,6 +49,7 @@ fun SettingsScreen(
     var ttsModel by remember { mutableStateOf(initial.ttsModel) }
     var ttsVoice by remember { mutableStateOf(initial.ttsVoice) }
     var partnerLangCode by remember { mutableStateOf(initial.partnerLangCode) }
+    var visionModel by remember { mutableStateOf(initial.visionModel) }
     var showKey by remember { mutableStateOf(false) }
 
     val enabled = apiKey.isNotBlank() && baseUrl.isNotBlank()
@@ -92,6 +93,7 @@ fun SettingsScreen(
                 ttsModel = SettingsStore.SILICONFLOW.ttsModel
                 ttsVoice = SettingsStore.SILICONFLOW.ttsVoice
                 partnerLangCode = SettingsStore.SILICONFLOW.partnerLangCode
+                visionModel = SettingsStore.SILICONFLOW.visionModel
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -165,6 +167,11 @@ fun SettingsScreen(
             label = { Text("音色 ttsVoice") },
             singleLine = true, modifier = Modifier.fillMaxWidth()
         )
+        OutlinedTextField(
+            value = visionModel, onValueChange = { visionModel = it },
+            label = { Text("拍照翻译视觉模型 visionModel") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
 
         Card(
             colors = CardDefaults.cardColors(
@@ -189,7 +196,8 @@ fun SettingsScreen(
                             baseUrl = baseUrl, apiKey = apiKey,
                             asrModel = asrModel, chatModel = chatModel,
                             ttsModel = ttsModel, ttsVoice = ttsVoice,
-                            partnerLangCode = partnerLangCode
+                            partnerLangCode = partnerLangCode,
+                            visionModel = visionModel
                         )
                     )
                 },
