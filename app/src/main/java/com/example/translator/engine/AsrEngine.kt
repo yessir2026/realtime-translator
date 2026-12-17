@@ -29,10 +29,13 @@ class CloudAsrEngine(private val config: CloudConfig) : AsrEngine {
         val filePart = MultipartBody.Part.createFormData(
             "file", audio.name, audio.asRequestBody(mime.toMediaTypeOrNull())
         )
+        // Qwen3-ASR：language 传空串会让硅基流动返回 400。自动检测时应「完全不带」该字段，
+        // 模型才会自己判定语言并在响应里返回 language。指定语言时才带该 part。
+        val languagePart = if (langCode.isBlank()) null else langCode.toRequestBody()
         return api.transcribe(
             auth = auth,
             model = config.asrModel.toRequestBody(),
-            language = langCode.toRequestBody(),
+            language = languagePart,
             responseFormat = "json".toRequestBody(),
             file = filePart
         )
