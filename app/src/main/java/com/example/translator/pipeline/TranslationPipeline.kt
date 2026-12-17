@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
  *     - 检测到中文：中文→英文，英文译文播给对方听
  *     - 检测到英文：英文→中文，中文译文通过蓝牙耳机播给我听
  *
- * 语言不再编译期写死：由 LocalAsrEngine.transcribeAuto 用中英双模型并行识别后判定。
+ * 语言不再编译期写死：由 LocalAsrEngine.transcribeAuto 用 SenseVoice 识别，自带语言标签判定。
  * 两种采集模式：PTT（按住说话录 m4a/wav）、AUTO（VAD 自动切句生成 WAV）。
  * 播报译文期间对采集 gate，防止自激。房间信令保留：双机场景仍可把译文发给对方。
  */
@@ -102,13 +102,12 @@ class TranslationPipeline(
         scope.launch {
             signaling.incoming.collect { payload -> playIncoming(payload) }
         }
-        // 后台并行预热离线引擎：双向互译需要中英两套 ASR + 两个方向的翻译 + TTS。
-        // 无 Key 时首句不再等待 Vosk 解压 + Kokoro 加载（可达数秒）。
+        // 后台并行预热离线引擎：SenseVoice 单模型（自带中英语言检测）+ 双向翻译 + TTS。
+        // 无 Key 时首句不再等待模型加载（可达数秒）。
         scope.launch(Dispatchers.IO) {
             Log.d(TAG, "开始预热离线引擎（中英双向）")
             val t0 = System.currentTimeMillis()
-            runCatching { asr.warmUp(Lang.ZH) }
-            runCatching { asr.warmUp(Lang.EN) }
+            runCatching { asr.warmUp() }
             runCatching { translator.warmUp(Lang.ZH, Lang.EN) }
             runCatching { translator.warmUp(Lang.EN, Lang.ZH) }
             runCatching { tts.warmUp() }
