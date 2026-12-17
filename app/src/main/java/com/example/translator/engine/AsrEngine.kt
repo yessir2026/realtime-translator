@@ -59,31 +59,51 @@ class CloudAsrEngine(private val config: CloudConfig) : AsrEngine {
     }
 
     companion object {
-        /** Qwen3-ASR 返回 Chinese/English/Spanish...；也兼容 zh/es 等 code。 */
+        /**
+         * 判定语言。关键教训：Qwen3-ASR 的 language 标签极不可靠——真机日志里同一句西语
+         * 「Hola...」被标成 Chinese/Japanese，合成西语被标成 Thai，但识别文本本身是对的。
+         * 因此改为「优先按识别文本字符判定」，language 标签只在文本无有效字符时才用，
+         * 且标签为可疑值时绝不覆盖明确的文本证据。
+         */
         fun mapLanguage(language: String, text: String): Lang {
+            var han = 0      // CJK 汉字（中文/日文共用）
+            var latin = 0    // 拉丁字母
+            var kana = 0     // 日文假名
+            var hangul = 0   // 韩文
+            for (ch in text) {
+                val c = ch.code
+                when {
+                    c in 0x3040..0x30FF -> kana++
+                    c in 0xAC00..0xD7AF -> hangul++
+                    c in 0x4E00..0x9FFF -> han++
+                    ch in 'a'..'z' || ch in 'A'..'Z' -> latin++
+                }
+            }
+            // 1) 文本证据优先：假名/谚文/汉字/拉丁字母是听写结果的硬证据，
+            //    比 API 的 language 标签可信得多。
+            if (kana > 0) return Lang.JA
+            if (hangul > 0) return Lang.KO
+            if (han > 0 && han >= latin) return Lang.ZH
+            if (latin > 0 && latin > han) {
+                // 拉丁字母：区分英文/西语。优先用西语特征（特殊字符或常见词），
+                // 因为判错的代价高；language 标签只在明确是 spanish 时才采信。
+                val hasSpanishMark = text.any { it in "ñáéíóúü¿¡" } ||
+                    Regex("(hola|gracias|buenos|días|dia|noche|qué|que|como|cómo|estás|estas|señor|por favor|buenas)", RegexOption.IGNORE_CASE)
+                        .containsMatchIn(text)
+                val raw = language.lowercase().replace(Regex("[^a-z]"), "")
+                if (hasSpanishMark || raw.startsWith("spanish")) return Lang.ES
+                return Lang.EN
+            }
+            // 2) 文本为空或无有效字符（纯标点/数字），才退回 language 标签
             val raw = language.lowercase().replace(Regex("[^a-z]"), "")
-            // 1) 英文全称（Qwen3-ASR 实际返回值）
-            val byName = when {
+            return when {
                 raw.startsWith("chinese") || raw.startsWith("mandarin") || raw.startsWith("yue") -> Lang.ZH
                 raw.startsWith("english") -> Lang.EN
                 raw.startsWith("spanish") -> Lang.ES
                 raw.startsWith("japanese") -> Lang.JA
                 raw.startsWith("korean") -> Lang.KO
-                raw.startsWith("french") -> Lang.FR
-                raw.startsWith("german") -> Lang.DE
-                else -> null
+                else -> Lang.ZH
             }
-            if (byName != null) return byName
-            // 2) 精确 code（zh/en/es...）
-            Lang.entries.firstOrNull { it.code == raw }?.let { return it }
-            // 3) 无 language 字段（SenseVoice 等）按字符构成兜底
-            var cjk = 0
-            var latin = 0
-            for (ch in text) {
-                if (ch.code in 0x4E00..0x9FFF) cjk++
-                else if (ch in 'a'..'z' || ch in 'A'..'Z') latin++
-            }
-            return if (latin > cjk) Lang.EN else Lang.ZH
         }
     }
 }
