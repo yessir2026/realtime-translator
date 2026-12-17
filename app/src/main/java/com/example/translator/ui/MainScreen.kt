@@ -35,7 +35,8 @@ import com.example.translator.pipeline.TranslationPipeline
 @Composable
 fun MainScreen(
     vm: MainViewModel = viewModel(),
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenPhoto: () -> Unit = {}
 ) {
     val state by vm.state.collectAsState()
     val history by vm.history.collectAsState()
@@ -58,6 +59,7 @@ fun MainScreen(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+            OutlinedButton(onClick = onOpenPhoto) { Text("拍照翻译") }
             OutlinedButton(onClick = onOpenSettings) { Text("设置") }
         }
 
