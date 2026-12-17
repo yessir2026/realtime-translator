@@ -17,26 +17,34 @@ object SettingsStore {
     private const val K_CHAT_MODEL = "chat_model"
     private const val K_TTS_MODEL = "tts_model"
     private const val K_TTS_VOICE = "tts_voice"
+    private const val K_PARTNER_LANG = "partner_lang"
 
     /** 硅基流动默认模板（可在设置页一键填入）。 */
     val SILICONFLOW = CloudConfig(
         baseUrl = "https://api.siliconflow.cn/v1/",
         apiKey = "",
-        asrModel = "FunAudioLLM/SenseVoiceSmall",
+        // Qwen3-ASR：支持中英西日韩等 52 种语言 + 自带语言检测，是支持西语的关键。
+        asrModel = "Qwen/Qwen3-ASR-1.7B",
         chatModel = "Qwen/Qwen2.5-7B-Instruct",
         ttsModel = "FunAudioLLM/CosyVoice2-0.5B",
-        ttsVoice = "FunAudioLLM/CosyVoice2-0.5B:alex"
+        ttsVoice = "FunAudioLLM/CosyVoice2-0.5B:alex",
+        partnerLangCode = "en"
     )
 
     fun load(context: Context): CloudConfig {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // 迁移：老版本默认存的 SenseVoiceSmall 不支持西语，自动升级为 Qwen3-ASR。
+        // 只有值恰好等于旧默认值时才升级，用户手动选的其他模型不受影响。
+        val storedAsr = p.getString(K_ASR_MODEL, SILICONFLOW.asrModel) ?: SILICONFLOW.asrModel
+        val asr = if (storedAsr == "FunAudioLLM/SenseVoiceSmall") SILICONFLOW.asrModel else storedAsr
         return CloudConfig(
             baseUrl = p.getString(K_BASE_URL, SILICONFLOW.baseUrl) ?: SILICONFLOW.baseUrl,
             apiKey = p.getString(K_API_KEY, "") ?: "",
-            asrModel = p.getString(K_ASR_MODEL, SILICONFLOW.asrModel) ?: SILICONFLOW.asrModel,
+            asrModel = asr,
             chatModel = p.getString(K_CHAT_MODEL, SILICONFLOW.chatModel) ?: SILICONFLOW.chatModel,
             ttsModel = p.getString(K_TTS_MODEL, SILICONFLOW.ttsModel) ?: SILICONFLOW.ttsModel,
-            ttsVoice = p.getString(K_TTS_VOICE, SILICONFLOW.ttsVoice) ?: SILICONFLOW.ttsVoice
+            ttsVoice = p.getString(K_TTS_VOICE, SILICONFLOW.ttsVoice) ?: SILICONFLOW.ttsVoice,
+            partnerLangCode = p.getString(K_PARTNER_LANG, SILICONFLOW.partnerLangCode) ?: SILICONFLOW.partnerLangCode
         )
     }
 
@@ -48,6 +56,7 @@ object SettingsStore {
             putString(K_CHAT_MODEL, config.chatModel.trim())
             putString(K_TTS_MODEL, config.ttsModel.trim())
             putString(K_TTS_VOICE, config.ttsVoice.trim())
+            putString(K_PARTNER_LANG, config.partnerLangCode.trim())
             apply()
         }
     }
