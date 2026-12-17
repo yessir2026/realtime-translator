@@ -67,16 +67,35 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
             return n
         }
 
+        /** 英文单词数：按空白切分，忽略标点。一个英文词≈一个汉字的信息量，比字母数更适合做跨语言内容量对比。 */
+        private fun countLatinWords(s: String): Int {
+            return s.trim().split(Regex("\\s+")).count { w -> w.any { c -> c in 'a'..'z' || c in 'A'..'Z' } }
+        }
+
+        /** 英文功能词命中数：真英语句子几乎必含 these，是区分「真英文」与「中文被英文模型幻觉拼凑」的强信号。 */
+        private val FUNCTION_WORDS = setOf(
+            "i", "you", "we", "he", "she", "it", "they", "me", "him", "her", "us", "them", "my", "your", "our",
+            "is", "am", "are", "was", "were", "be", "been", "do", "does", "did", "have", "has", "had",
+            "the", "a", "an", "this", "that", "these", "those", "and", "or", "but", "if", "so", "because",
+            "in", "on", "at", "to", "of", "for", "with", "from", "by", "what", "how", "when", "where", "why",
+            "can", "will", "would", "could", "should", "not", "no", "yes", "please", "thanks", "hello", "ok"
+        )
+
+        private fun countFunctionWords(s: String): Int {
+            return s.lowercase().split(Regex("[^a-z]+")).count { it in FUNCTION_WORDS }
+        }
+
+        /** 去掉空格后的字符比例，避免 Vosk「我 说 的 是 中文」这类带空格输出把纯度稀释。 */
         private fun cjkRatio(s: String): Float {
-            if (s.isEmpty()) return 0f
-            return countCjk(s).toFloat() / s.length
+            val compact = s.filter { !it.isWhitespace() }
+            if (compact.isEmpty()) return 0f
+            return countCjk(compact).toFloat() / compact.length
         }
 
         private fun latinRatio(s: String): Float {
-            if (s.isEmpty()) return 0f
-            var latin = 0
-            for (ch in s) if (ch in 'a'..'z' || ch in 'A'..'Z') latin++
-            return latin.toFloat() / s.length
+            val compact = s.filter { !it.isWhitespace() }
+            if (compact.isEmpty()) return 0f
+            return countLatin(compact).toFloat() / compact.length
         }
     }
 
@@ -127,26 +146,37 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
 
         val zhText = zh?.text.orEmpty().trim()
         val enText = en?.text.orEmpty().trim()
-        // 字符构成纯度 + 内容量共同判决。
-        // 关键教训：短词时中英两路纯度都可能是 1.0（如「来」vs「hello」），
-        // 只看纯度会永远偏向中文。加入「内容量」——英文一个词由多个字母组成，
-        // 按字母数/2 折算成与汉字可比的单位，谁的实质内容更多就更可能是正确语言。
+
+        // ── 语言判决（关键教训）────────────────────────────────────────────
+        // Vosk small 模型的 finalResult 只有 {"text": ...}，没有词级 conf，
+        // 所以置信度恒为 0，不能用。更麻烦的是：两个单语言模型都会对「非目标语言」
+        // 的语音强行拼出本语言的文本（如把中文「我说的是中文」拼成
+        // "what sort of thumb when"），因此不能简单比谁输出更长。
+        //
+        // 判决依据：
+        //   1) 内容量用「中文字数」对比「英文词数」——一个英文词≈一个汉字的信息量。
+        //      之前用字母数会让幻觉英文串（十几个字母）虚高，压过真实中文。
+        //   2) 纯度忽略空格计算，避免 Vosk「我 说 的 是 中文」被空格稀释。
+        //   3) 英文功能词命中（i/you/the/is/what...）是真英文的强信号，给加权。
+        //   4) 打平偏向中文（用户主要说中文）。
         val zhCjk = cjkRatio(zhText)
         val enLatin = latinRatio(enText)
         val zhChars = countCjk(zhText).toFloat()
-        val enLetters = countLatin(enText).toFloat()
-        val zhConf = zh?.avgConf ?: 0f
-        val enConf = en?.avgConf ?: 0f
-        // 得分 = 内容量 × 纯度 × (1 + 置信度)。置信度读不到时为 0，不影响相对比较。
-        val zhScore = zhChars * zhCjk * (1f + zhConf)
-        val enScore = (enLetters / 2f) * enLatin * (1f + enConf)
+        val enWords = countLatinWords(enText).toFloat()
+        val enFuncHits = countFunctionWords(enText).toFloat()
+
+        val zhScore = zhChars * zhCjk
+        // 功能词适度加权（0.3）：真英文句多含功能词，但幻觉串也会命中 what/of/when，
+        // 权重过大会把中文误夺走，实测 0.3 在「我说的中文/what sort of thumb when」「what i saw you」等样本上均可正确区分。
+        val enScore = enWords * enLatin + enFuncHits * 0.3f
 
         val picked: Lang
         val pickedText: String
         if (zhText.isBlank() && enText.isBlank()) {
             picked = Lang.ZH
             pickedText = ""
-        } else if (enScore > zhScore && enText.isNotBlank()) {
+        } else if (enText.isNotBlank() && enScore > zhScore + 0.5f) {
+            // 英文需明显胜出（+0.5 margin）才判英文，避免幻觉短英文串误夺。
             picked = Lang.EN
             pickedText = enText
         } else if (zhText.isNotBlank()) {
@@ -159,8 +189,8 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
         Log.d(
             TAG,
             "自动检测=${picked.code}「${pickedText.take(16)}」耗时 ${System.currentTimeMillis() - t0}ms " +
-                "| ZH score=${"%.2f".format(zhScore)} (${zhChars}字,纯${"%.2f".format(zhCjk)},conf=${"%.2f".format(zhConf)})「${zhText.take(12)}」 " +
-                "| EN score=${"%.2f".format(enScore)} (${enLetters}字母,纯${"%.2f".format(enLatin)},conf=${"%.2f".format(enConf)})「${enText.take(12)}」"
+                "| ZH score=${"%.2f".format(zhScore)} (${zhChars}字,纯${"%.2f".format(zhCjk)})「${zhText.take(12)}」 " +
+                "| EN score=${"%.2f".format(enScore)} (${enWords}词,纯${"%.2f".format(enLatin)},功能词${enFuncHits})「${enText.take(12)}」"
         )
         AutoAsrResult(pickedText, picked, EngineSource.LOCAL)
     }
