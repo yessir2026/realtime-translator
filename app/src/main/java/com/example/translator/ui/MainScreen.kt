@@ -41,7 +41,9 @@ fun MainScreen(
     val history by vm.history.collectAsState()
     val mode by vm.mode.collectAsState()
     var pressing by remember { mutableStateOf(false) }
-    val cloudOn = vm.currentCloudConfig().isUsable
+    val cfg = vm.currentCloudConfig()
+    val cloudOn = cfg.isUsable
+    val partnerName = cfg.partnerLang.promptName
 
     Column(
         modifier = Modifier
@@ -51,7 +53,7 @@ fun MainScreen(
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(
-                "即时翻译 · 中英双向自动互译",
+                "即时翻译 · 中$partnerName 双向自动互译",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
@@ -104,7 +106,7 @@ fun MainScreen(
                     Text(if (active) "停止自动对话" else "开始自动对话（VAD 免按键）", fontSize = 16.sp)
                 }
                 Text(
-                    "说中文自动翻成英文、说英文自动翻成中文，免按键。停 0.3 秒切句，播报时暂停拾音。中英双模型并行检测语言（首次需加载模型）。",
+                    "说中文自动翻成$partnerName、说外文自动翻成中文，免按键。停 0.3 秒切句，播报时暂停拾音。云端 Qwen3-ASR 自动检测语言（需填 Key）。西语译文只显示文字不播报。",
                     fontSize = 12.sp
                 )
             }
@@ -119,7 +121,7 @@ fun MainScreen(
                         containerColor = if (pressing) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text(if (pressing) "松开 · 自动翻译并播报" else "按住说话（中/英自动识别）", fontSize = 16.sp)
+                    Text(if (pressing) "松开 · 自动翻译并播报" else "按住说话（自动检测语言）", fontSize = 16.sp)
                 }
             }
         }
@@ -144,7 +146,7 @@ fun MainScreen(
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
-                            if (mine) "检测到中文 → 英文" else "检测到英文 → 中文",
+                            if (mine) "检测到中文 → $partnerName" else "检测到$partnerName → 中文",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
