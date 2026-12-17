@@ -57,7 +57,13 @@ object CloudApiFactory {
     }
 }
 
-data class AsrResponse(val text: String)
+/**
+ * 云端识别结果。
+ * - text: 识别文本（所有兼容接口都有）
+ * - language: Qwen3-ASR 会额外返回英文全称（Chinese/English/Spanish...），
+ *   旧接口 SenseVoice 没有该字段，Moshi 用默认值 "" 兜底。
+ */
+data class AsrResponse(val text: String, val language: String = "")
 
 data class ChatRequest(
     val model: String,
