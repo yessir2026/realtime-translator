@@ -164,8 +164,11 @@ class LocalAsrEngine(private val context: Context) : AsrEngine {
 
 /**
  * 云端优先，失败自动降级本地 SenseVoice。
- * transcribeAuto 直接走本地 SenseVoice：它的语言检测自带标签，比让 Whisper
- * 按猜出的语言再识别更可靠，也省一次网络往返；云端能力主要体现在翻译/播报。
+ *
+ * transcribeAuto（单机自动语言检测）：
+ *   有 Key 时优先走云端 Qwen3-ASR——单模型支持中英西日韩等 52 种语言，
+ *   且识别结果自带 language 字段，是支持西班牙语的唯一途径；
+ *   无 Key 或云端失败时降级本地 SenseVoice（仅中英日韩粤，无西语）。
  */
 class FallbackAsrEngine(
     private val cloud: CloudAsrEngine,
@@ -183,7 +186,19 @@ class FallbackAsrEngine(
         return local.transcribe(audio, lang)
     }
 
-    suspend fun transcribeAuto(audio: File): AutoAsrResult = local.transcribeAuto(audio)
+    suspend fun transcribeAuto(audio: File): AutoAsrResult {
+        // 西语等多语言必须靠云端 Qwen3-ASR（本地 SenseVoice 不支持西语）。
+        if (config.isUsable) {
+            try {
+                return cloud.transcribeAuto(audio).also {
+                    Log.d(TAG, "云端多语言识别：${it.lang.code}「${it.text.take(24)}」")
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "云端多语言识别失败，降级本地 SenseVoice：${t.message}")
+            }
+        }
+        return local.transcribeAuto(audio)
+    }
 
     fun warmUp(lang: Lang = Lang.ZH) = local.warmUp(lang)
 
