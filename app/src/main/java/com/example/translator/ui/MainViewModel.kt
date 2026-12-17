@@ -3,12 +3,16 @@ package com.example.translator.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.example.translator.core.AppSettings
+import com.example.translator.core.SettingsStore
 import com.example.translator.pipeline.TranslationPipeline
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+    // 云端配置从本地持久化读取（设置页可改），不再写死在 AppSettings.cloud。
+    private val cloudConfig = SettingsStore.load(application)
+
     private val pipeline = TranslationPipeline(
         context = application,
-        cloudConfig = AppSettings.cloud,
+        cloudConfig = cloudConfig,
         roomConfig = AppSettings.room,
         vadConfig = AppSettings.vad
     )
@@ -16,6 +20,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val state = pipeline.state
     val history = pipeline.history
     val mode = pipeline.mode
+
+    /** 当前云端配置，供设置页回显。 */
+    fun currentCloudConfig() = cloudConfig
 
     init {
         pipeline.connect()
