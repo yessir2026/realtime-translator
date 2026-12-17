@@ -34,6 +34,13 @@ interface CloudApi {
         @Body request: ChatRequest
     ): ChatResponse
 
+    /** 拍照翻译：多模态消息（图片 base64 + 指令），走视觉模型。 */
+    @POST("chat/completions")
+    suspend fun visionChat(
+        @Header("Authorization") auth: String,
+        @Body request: VisionChatRequest
+    ): ChatResponse
+
     @Streaming
     @POST("audio/speech")
     suspend fun speech(
@@ -73,6 +80,24 @@ data class ChatRequest(
 )
 
 data class ChatMessage(val role: String, val content: String)
+
+/** 多模态 chat 请求（Qwen-VL 视觉模型）。content 为部件数组：text + image_url。 */
+data class VisionChatRequest(
+    val model: String,
+    val messages: List<VisionMessage>,
+    val temperature: Double = 0.0,
+    @Json(name = "max_tokens") val maxTokens: Int = 1024
+)
+
+data class VisionMessage(val role: String, val content: List<VisionPart>)
+
+data class VisionPart(
+    val type: String,
+    val text: String? = null,
+    @Json(name = "image_url") val imageUrl: VisionImageUrl? = null
+)
+
+data class VisionImageUrl(val url: String)
 
 data class ChatResponse(val choices: List<ChatChoice>)
 
