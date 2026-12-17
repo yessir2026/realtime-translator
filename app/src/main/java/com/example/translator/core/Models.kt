@@ -54,7 +54,9 @@ data class CloudConfig(
     val ttsModel: String = "FunAudioLLM/CosyVoice2-0.5B",
     val ttsVoice: String = "FunAudioLLM/CosyVoice2-0.5B:alex",
     // 对方语言：说中文时翻成这门语言（EN/ES）。说外语时一律翻成中文给自己听。
-    val partnerLangCode: String = "en"
+    val partnerLangCode: String = "en",
+    // 拍照翻译用的视觉模型（多模态：识别图中文字并翻译）
+    val visionModel: String = "Qwen/Qwen3-VL-8B-Instruct"
 ) {
     val isUsable: Boolean get() = apiKey.isNotBlank() && baseUrl.isNotBlank()
     val partnerLang: Lang get() = Lang.fromCode(partnerLangCode)
