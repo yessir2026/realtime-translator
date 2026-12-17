@@ -18,6 +18,7 @@ object SettingsStore {
     private const val K_TTS_MODEL = "tts_model"
     private const val K_TTS_VOICE = "tts_voice"
     private const val K_PARTNER_LANG = "partner_lang"
+    private const val K_VISION_MODEL = "vision_model"
 
     /** 硅基流动默认模板（可在设置页一键填入）。 */
     val SILICONFLOW = CloudConfig(
@@ -28,7 +29,8 @@ object SettingsStore {
         chatModel = "Qwen/Qwen2.5-7B-Instruct",
         ttsModel = "FunAudioLLM/CosyVoice2-0.5B",
         ttsVoice = "FunAudioLLM/CosyVoice2-0.5B:alex",
-        partnerLangCode = "en"
+        partnerLangCode = "en",
+        visionModel = "Qwen/Qwen3-VL-8B-Instruct"
     )
 
     fun load(context: Context): CloudConfig {
@@ -44,7 +46,8 @@ object SettingsStore {
             chatModel = p.getString(K_CHAT_MODEL, SILICONFLOW.chatModel) ?: SILICONFLOW.chatModel,
             ttsModel = p.getString(K_TTS_MODEL, SILICONFLOW.ttsModel) ?: SILICONFLOW.ttsModel,
             ttsVoice = p.getString(K_TTS_VOICE, SILICONFLOW.ttsVoice) ?: SILICONFLOW.ttsVoice,
-            partnerLangCode = p.getString(K_PARTNER_LANG, SILICONFLOW.partnerLangCode) ?: SILICONFLOW.partnerLangCode
+            partnerLangCode = p.getString(K_PARTNER_LANG, SILICONFLOW.partnerLangCode) ?: SILICONFLOW.partnerLangCode,
+            visionModel = p.getString(K_VISION_MODEL, SILICONFLOW.visionModel) ?: SILICONFLOW.visionModel
         )
     }
 
@@ -57,6 +60,7 @@ object SettingsStore {
             putString(K_TTS_MODEL, config.ttsModel.trim())
             putString(K_TTS_VOICE, config.ttsVoice.trim())
             putString(K_PARTNER_LANG, config.partnerLangCode.trim())
+            putString(K_VISION_MODEL, config.visionModel.trim())
             apply()
         }
     }
