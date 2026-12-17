@@ -9,7 +9,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import com.example.translator.core.SettingsStore
 
 class MainActivity : ComponentActivity() {
 
@@ -32,7 +37,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 Surface {
-                    MainScreen()
+                    var showSettings by remember { mutableStateOf(false) }
+                    if (showSettings) {
+                        SettingsScreen(
+                            initial = SettingsStore.load(this@MainActivity),
+                            onSave = { config ->
+                                SettingsStore.save(this@MainActivity, config)
+                                recreate()   // 重建 Activity，让新配置重新注入所有引擎
+                            },
+                            onBack = { showSettings = false }
+                        )
+                    } else {
+                        MainScreen(onOpenSettings = { showSettings = true })
+                    }
                 }
             }
         }
