@@ -42,20 +42,30 @@ class CloudTtsEngine(private val config: CloudConfig) : TtsEngine {
     }
 
     override suspend fun synthesize(text: String, lang: Lang): SpeechAudio {
-        val key = "${lang.code}|$text"
+        // key 带上服务商标记：切换 DeepSeek/硅基流动后不会命中另一家的旧音频缓存。
+        val key = "${lang.code}|${config.isDeepSeek}|$text"
         synchronized(cacheLock) { cache[key] }?.let {
             return SpeechAudio(it, EngineSource.CLOUD, spokenLocally = false)
         }
-        val body = api.speech(
-            auth = "Bearer ${config.apiKey}",
-            request = SpeechRequest(
-                model = config.ttsModel,
-                input = text,
-                voice = config.ttsVoice,
-                responseFormat = "mp3"
-            )
-        )
-        val bytes = body.bytes()
+        val auth = "Bearer ${config.apiKey}"
+        val bytes = if (config.isDeepSeek) {
+            // DeepSeek：/v1/tools/tts，返回 audio/wav（音色 stella/tide）
+            api.speechDeepSeek(
+                auth = auth,
+                request = DeepSeekSpeechRequest(text = text, voiceId = config.ttsVoice)
+            ).bytes()
+        } else {
+            // 硅基流动/OpenAI 兼容：/audio/speech，返回 mp3
+            api.speech(
+                auth = auth,
+                request = SpeechRequest(
+                    model = config.ttsModel,
+                    input = text,
+                    voice = config.ttsVoice,
+                    responseFormat = "mp3"
+                )
+            ).bytes()
+        }
         synchronized(cacheLock) { cache[key] = bytes }
         return SpeechAudio(bytes, EngineSource.CLOUD, spokenLocally = false)
     }
