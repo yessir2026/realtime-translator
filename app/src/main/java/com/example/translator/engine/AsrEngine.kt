@@ -29,6 +29,12 @@ class CloudAsrEngine(private val config: CloudConfig) : AsrEngine {
         val filePart = MultipartBody.Part.createFormData(
             "file", audio.name, audio.asRequestBody(mime.toMediaTypeOrNull())
         )
+        // DeepSeek 专用接口：只收 file，无 model/language/response_format，自动识别语种。
+        // 它不返回 language 字段，语言判定完全交给 mapLanguage 按识别文本字符推断。
+        if (config.isDeepSeek) {
+            val res = api.transcribeDeepSeek(auth = auth, file = filePart)
+            return AsrResponse(res.text, "")
+        }
         // Qwen3-ASR：language 传空串会让硅基流动返回 400。自动检测时应「完全不带」该字段，
         // 模型才会自己判定语言并在响应里返回 language。指定语言时才带该 part。
         val languagePart = if (langCode.isBlank()) null else langCode.toRequestBody()
