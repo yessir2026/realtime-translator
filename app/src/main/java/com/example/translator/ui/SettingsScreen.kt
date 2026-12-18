@@ -44,7 +44,8 @@ import com.example.translator.core.SettingsStore
 fun SettingsScreen(
     initial: CloudConfig,
     currentUiLang: String,
-    onSave: (CloudConfig, String) -> Unit,
+    initialDevMode: Boolean,
+    onSave: (CloudConfig, String, Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     var baseUrl by remember { mutableStateOf(initial.baseUrl) }
@@ -58,6 +59,19 @@ fun SettingsScreen(
     var uiLang by remember { mutableStateOf(currentUiLang) }
     var showKey by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
+    var showSiliconDialog by remember { mutableStateOf(false) }
+    var showDevDialog by remember { mutableStateOf(false) }
+    var devMode by remember { mutableStateOf(initialDevMode) }
+
+    // 一键预设只改端点与模型名，不动 Key、语言、开发者模式状态。
+    fun applyPreset(preset: CloudConfig) {
+        baseUrl = preset.baseUrl
+        asrModel = preset.asrModel
+        chatModel = preset.chatModel
+        ttsModel = preset.ttsModel
+        ttsVoice = preset.ttsVoice
+        visionModel = preset.visionModel
+    }
 
     val enabled = apiKey.isNotBlank() && baseUrl.isNotBlank()
 
@@ -96,6 +110,26 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.restore_default_btn))
+        }
+
+        // 开发者模式：默认锁定高级字段；解锁需二次确认，解锁后可编辑并切回硅基流动。
+        TextButton(
+            onClick = { if (devMode) devMode = false else showDevDialog = true },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(if (devMode) R.string.dev_on_btn else R.string.dev_off_btn))
+        }
+        if (devMode) {
+            Text(
+                stringResource(R.string.dev_warning),
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.error
+            )
+            OutlinedButton(
+                onClick = { showSiliconDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.preset_siliconflow_btn))
+            }
         }
 
         // 界面语言三选一
@@ -155,10 +189,16 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.advanced_title), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.advanced_note), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ReadOnlyField(stringResource(R.string.base_url_label), baseUrl)
-                ReadOnlyField(stringResource(R.string.asr_model_label), asrModel)
+                Text(
+                    stringResource(if (devMode) R.string.advanced_title_edit else R.string.advanced_title),
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold
+                )
+                Text(
+                    stringResource(if (devMode) R.string.dev_note else R.string.advanced_note),
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                ConfigField(stringResource(R.string.base_url_label), baseUrl, { baseUrl = it }, devMode)
+                ConfigField(stringResource(R.string.asr_model_label), asrModel, { asrModel = it }, devMode)
             }
         }
 
@@ -195,10 +235,10 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ReadOnlyField(stringResource(R.string.chat_model_label), chatModel)
-                ReadOnlyField(stringResource(R.string.tts_model_label), ttsModel)
-                ReadOnlyField(stringResource(R.string.tts_voice_label), ttsVoice)
-                ReadOnlyField(stringResource(R.string.vision_model_label), visionModel)
+                ConfigField(stringResource(R.string.chat_model_label), chatModel, { chatModel = it }, devMode)
+                ConfigField(stringResource(R.string.tts_model_label), ttsModel, { ttsModel = it }, devMode)
+                ConfigField(stringResource(R.string.tts_voice_label), ttsVoice, { ttsVoice = it }, devMode)
+                ConfigField(stringResource(R.string.vision_model_label), visionModel, { visionModel = it }, devMode)
             }
         }
 
@@ -228,7 +268,8 @@ fun SettingsScreen(
                             partnerLangCode = partnerLangCode,
                             visionModel = visionModel
                         ),
-                        uiLang
+                        uiLang,
+                        devMode
                     )
                 },
                 modifier = Modifier.weight(1f)
@@ -253,12 +294,7 @@ fun SettingsScreen(
             text = { Text(stringResource(R.string.restore_dialog_body)) },
             confirmButton = {
                 TextButton(onClick = {
-                    baseUrl = SettingsStore.SILICONFLOW.baseUrl
-                    asrModel = SettingsStore.SILICONFLOW.asrModel
-                    chatModel = SettingsStore.SILICONFLOW.chatModel
-                    ttsModel = SettingsStore.SILICONFLOW.ttsModel
-                    ttsVoice = SettingsStore.SILICONFLOW.ttsVoice
-                    visionModel = SettingsStore.SILICONFLOW.visionModel
+                    applyPreset(SettingsStore.DEFAULT)
                     showRestoreDialog = false
                 }) { Text(stringResource(R.string.restore_confirm)) }
             },
@@ -268,6 +304,57 @@ fun SettingsScreen(
                 }
             }
         )
+    }
+
+    if (showSiliconDialog) {
+        AlertDialog(
+            onDismissRequest = { showSiliconDialog = false },
+            title = { Text(stringResource(R.string.silicon_dialog_title)) },
+            text = { Text(stringResource(R.string.silicon_dialog_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    applyPreset(SettingsStore.SILICONFLOW)
+                    showSiliconDialog = false
+                }) { Text(stringResource(R.string.silicon_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSiliconDialog = false }) {
+                    Text(stringResource(R.string.restore_cancel))
+                }
+            }
+        )
+    }
+
+    if (showDevDialog) {
+        AlertDialog(
+            onDismissRequest = { showDevDialog = false },
+            title = { Text(stringResource(R.string.dev_dialog_title)) },
+            text = { Text(stringResource(R.string.dev_dialog_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    devMode = true
+                    showDevDialog = false
+                }) { Text(stringResource(R.string.dev_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDevDialog = false }) {
+                    Text(stringResource(R.string.dev_cancel))
+                }
+            }
+        )
+    }
+}
+
+/** 高级配置项：默认只读展示；开发者模式解锁后变为可编辑输入框。 */
+@Composable
+private fun ConfigField(label: String, value: String, onChange: (String) -> Unit, editable: Boolean) {
+    if (editable) {
+        OutlinedTextField(
+            value = value, onValueChange = onChange,
+            label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+    } else {
+        ReadOnlyField(label, value)
     }
 }
 
