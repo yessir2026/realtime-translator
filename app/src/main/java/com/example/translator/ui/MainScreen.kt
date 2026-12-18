@@ -27,7 +27,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.translator.R
 import com.example.translator.core.Direction
+import com.example.translator.core.Lang
 import com.example.translator.core.PipelineState
 import com.example.translator.pipeline.TranslationPipeline
 
@@ -43,7 +46,7 @@ fun MainScreen(
     var pressing by remember { mutableStateOf(false) }
     val cfg = vm.currentCloudConfig()
     val cloudOn = cfg.isUsable
-    val partnerName = cfg.partnerLang.promptName
+    val partnerName = langDisplayName(cfg.partnerLang)
 
     Column(
         modifier = Modifier
@@ -53,13 +56,13 @@ fun MainScreen(
     ) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(
-                "即时翻译 · 中$partnerName 双向自动互译",
+                stringResource(R.string.title_pattern, partnerName),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
-            OutlinedButton(onClick = onOpenPhoto) { Text("拍照翻译") }
-            OutlinedButton(onClick = onOpenSettings) { Text("设置") }
+            OutlinedButton(onClick = onOpenPhoto) { Text(stringResource(R.string.photo_translate)) }
+            OutlinedButton(onClick = onOpenSettings) { Text(stringResource(R.string.settings)) }
         }
 
         Card(
@@ -69,10 +72,10 @@ fun MainScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("音频输出：${vm.routeDescription()}", fontSize = 13.sp)
-                Text("状态：${stateLabel(state)}", fontSize = 13.sp)
+                Text(stringResource(R.string.audio_output, vm.routeDescription()), fontSize = 13.sp)
+                Text(stringResource(R.string.status_line, stateLabel(state)), fontSize = 13.sp)
                 Text(
-                    if (cloudOn) "云端：已启用（翻译/播报走大模型）" else "云端：未启用（纯离线）",
+                    stringResource(if (cloudOn) R.string.cloud_on else R.string.cloud_off),
                     fontSize = 13.sp
                 )
             }
@@ -82,12 +85,12 @@ fun MainScreen(
             FilterChip(
                 selected = mode == TranslationPipeline.Mode.AUTO,
                 onClick = { vm.setMode(TranslationPipeline.Mode.AUTO) },
-                label = { Text("自动对话 · 免按键") }
+                label = { Text(stringResource(R.string.mode_auto)) }
             )
             FilterChip(
                 selected = mode == TranslationPipeline.Mode.PTT,
                 onClick = { vm.setMode(TranslationPipeline.Mode.PTT) },
-                label = { Text("按住说话") }
+                label = { Text(stringResource(R.string.mode_ptt)) }
             )
         }
 
@@ -104,10 +107,10 @@ fun MainScreen(
                         containerColor = if (active) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text(if (active) "停止自动对话" else "开始自动对话（VAD 免按键）", fontSize = 16.sp)
+                    Text(stringResource(if (active) R.string.stop_auto else R.string.start_auto), fontSize = 16.sp)
                 }
                 Text(
-                    "说中文自动翻成$partnerName、说外文自动翻成中文，免按键。停 0.3 秒切句，播报时暂停拾音。云端 Qwen3-ASR 自动检测语言（需填 Key）。西语译文只显示文字不播报。",
+                    stringResource(R.string.auto_hint, partnerName),
                     fontSize = 12.sp
                 )
             }
@@ -122,12 +125,12 @@ fun MainScreen(
                         containerColor = if (pressing) Color(0xFFC62828) else MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Text(if (pressing) "松开 · 自动翻译并播报" else "按住说话（自动检测语言）", fontSize = 16.sp)
+                    Text(stringResource(if (pressing) R.string.ptt_release else R.string.ptt_hold), fontSize = 16.sp)
                 }
             }
         }
 
-        Text("对话记录", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.conversation_history), fontSize = 14.sp, fontWeight = FontWeight.Bold)
 
         LazyColumn(
             modifier = Modifier
@@ -147,14 +150,14 @@ fun MainScreen(
                 ) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
-                            if (mine) "检测到中文 → $partnerName" else "检测到$partnerName → 中文",
+                            stringResource(if (mine) R.string.dir_my else R.string.dir_other, partnerName),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text("原文：${event.original}", fontSize = 14.sp)
-                        Text("译文：${event.translated}", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.original_line, event.original), fontSize = 14.sp)
+                        Text(stringResource(R.string.translated_line, event.translated), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(
-                            "识别:${event.asrSource} 翻译:${event.mtSource} 播报:${event.ttsSource}",
+                            stringResource(R.string.engines_line, event.asrSource.name, event.mtSource.name, event.ttsSource.name),
                             fontSize = 11.sp
                         )
                     }
@@ -164,12 +167,25 @@ fun MainScreen(
     }
 }
 
+/** 语言显示名，跟随界面语言本地化。 */
+@Composable
+private fun langDisplayName(lang: Lang): String = when (lang) {
+    Lang.ZH -> stringResource(R.string.lang_zh)
+    Lang.EN -> stringResource(R.string.lang_en)
+    Lang.ES -> stringResource(R.string.lang_es)
+    Lang.JA -> stringResource(R.string.lang_ja)
+    Lang.KO -> stringResource(R.string.lang_ko)
+    Lang.FR -> stringResource(R.string.lang_fr)
+    Lang.DE -> stringResource(R.string.lang_de)
+}
+
+@Composable
 private fun stateLabel(state: PipelineState): String = when (state) {
-    is PipelineState.Idle -> "空闲"
-    is PipelineState.AutoListening -> "自动监听中…"
-    is PipelineState.Listening -> "正在听…"
-    is PipelineState.Recognizing -> "识别中（${"%.1f".format(state.audioSeconds)} 秒）"
-    is PipelineState.Translating -> "翻译中：${state.recognizedText}"
-    is PipelineState.Speaking -> "播报中：${state.text}"
-    is PipelineState.Error -> "错误：${state.message}"
+    is PipelineState.Idle -> stringResource(R.string.state_idle)
+    is PipelineState.AutoListening -> stringResource(R.string.state_auto_listening)
+    is PipelineState.Listening -> stringResource(R.string.state_listening)
+    is PipelineState.Recognizing -> stringResource(R.string.state_recognizing, "%.1f".format(state.audioSeconds))
+    is PipelineState.Translating -> stringResource(R.string.state_translating, state.recognizedText)
+    is PipelineState.Speaking -> stringResource(R.string.state_speaking, state.text)
+    is PipelineState.Error -> stringResource(R.string.state_error, state.message)
 }
