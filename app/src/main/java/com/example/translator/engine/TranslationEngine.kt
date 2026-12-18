@@ -42,7 +42,8 @@ class CloudTranslationEngine(private val config: CloudConfig) : TranslationEngin
                 messages = listOf(
                     ChatMessage("system", "You are a translation engine. Output only the translation."),
                     ChatMessage("user", prompt)
-                )
+                ),
+                thinking = if (config.isDeepSeek) ThinkingControl("disabled") else null
             )
         )
         val out = res.choices.firstOrNull()?.message?.content?.trim()
