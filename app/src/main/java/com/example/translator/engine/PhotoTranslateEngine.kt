@@ -48,7 +48,8 @@ class PhotoTranslateEngine(private val config: CloudConfig) {
                     )
                 ),
                 temperature = 0.0,
-                maxTokens = 2048
+                maxTokens = 2048,
+                thinking = if (config.isDeepSeek) ThinkingControl("disabled") else null
             )
         )
         val raw = response.choices.firstOrNull()?.message?.content
