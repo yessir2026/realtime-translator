@@ -90,4 +90,12 @@
     <string name="original_card">Original (%1$s)</string>
     <string name="translated_card">Traducción (%1$s)</string>
     <string name="model_line">Modelo: %1$s</string>
+
+    <string name="restore_default_btn">Restaurar valores predeterminados</string>
+    <string name="advanced_title">Avanzado (solo lectura)</string>
+    <string name="advanced_note">El endpoint y los nombres de modelos están predefinidos por la app y no se pueden editar, para evitar fallos por cambios erróneos. Para restablecer, pulsa "Restaurar valores" arriba.</string>
+    <string name="restore_dialog_title">¿Restaurar valores predeterminados?</string>
+    <string name="restore_dialog_body">Esto restablece el endpoint y todos los modelos a los valores de SiliconFlow. Tu API Key y los idiomas no se ven afectados. Después pulsa "Guardar y aplicar".</string>
+    <string name="restore_confirm">Restaurar</string>
+    <string name="restore_cancel">Cancelar</string>
 </resources>
