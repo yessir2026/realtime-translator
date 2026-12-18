@@ -1,4 +1,93 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">即时翻译</string>
+
+    <!-- 语言名 -->
+    <string name="lang_zh">中文</string>
+    <string name="lang_en">英文</string>
+    <string name="lang_es">西语</string>
+    <string name="lang_ja">日文</string>
+    <string name="lang_ko">韩文</string>
+    <string name="lang_fr">法文</string>
+    <string name="lang_de">德文</string>
+
+    <!-- 主界面 -->
+    <string name="title_pattern">即时翻译 · 中%1$s 双向自动互译</string>
+    <string name="photo_translate">拍照翻译</string>
+    <string name="settings">设置</string>
+    <string name="audio_output">音频输出：%1$s</string>
+    <string name="status_line">状态：%1$s</string>
+    <string name="cloud_on">云端：已启用（翻译/播报走大模型）</string>
+    <string name="cloud_off">云端：未启用（纯离线）</string>
+    <string name="mode_auto">自动对话 · 免按键</string>
+    <string name="mode_ptt">按住说话</string>
+    <string name="stop_auto">停止自动对话</string>
+    <string name="start_auto">开始自动对话（VAD 免按键）</string>
+    <string name="auto_hint">说中文自动翻成%1$s、说外文自动翻成中文，免按键。停 0.3 秒切句，播报时暂停拾音。云端 Qwen3-ASR 自动检测语言（需填 Key）。西语译文只显示文字不播报。</string>
+    <string name="ptt_release">松开 · 自动翻译并播报</string>
+    <string name="ptt_hold">按住说话（自动检测语言）</string>
+    <string name="conversation_history">对话记录</string>
+    <string name="dir_my">检测到中文 → %1$s</string>
+    <string name="dir_other">检测到%1$s → 中文</string>
+    <string name="original_line">原文：%1$s</string>
+    <string name="translated_line">译文：%1$s</string>
+    <string name="engines_line">识别:%1$s 翻译:%2$s 播报:%3$s</string>
+
+    <!-- 状态 -->
+    <string name="state_idle">空闲</string>
+    <string name="state_auto_listening">自动监听中…</string>
+    <string name="state_listening">正在听…</string>
+    <string name="state_recognizing">识别中（%1$s 秒）</string>
+    <string name="state_translating">翻译中：%1$s</string>
+    <string name="state_speaking">播报中：%1$s</string>
+    <string name="state_error">错误：%1$s</string>
+
+    <!-- 设置页 -->
+    <string name="settings_title">云端设置</string>
+    <string name="cloud_enabled_hint">云端已启用：识别用 Qwen3-ASR（中英西日韩等 52 语），翻译/播报走大模型，失败自动降级本地</string>
+    <string name="cloud_disabled_hint">云端未启用（未填 Key）：本地识别仅支持中英日韩粤，无西班牙语——要西语必须填 Key</string>
+    <string name="key_explain">不填 Key 可纯离线用中英互译。填 Key 后识别升级为 Qwen3-ASR，支持西班牙语等 52 种语言自动检测。说明：对方说西语会翻成中文播报；你说中文翻成西语时只显示文字（端上没有地道西语音色）。</string>
+    <string name="preset_btn">一键填入硅基流动配置（只填模型，不含 Key）</string>
+    <string name="api_key_label">API Key（sk- 或 pk- 开头）</string>
+    <string name="api_key_placeholder">留空则纯离线</string>
+    <string name="show_key">显示 Key</string>
+    <string name="hide_key">隐藏 Key</string>
+    <string name="base_url_label">baseUrl（OpenAI 兼容端点）</string>
+    <string name="asr_model_label">语音识别模型 asrModel（要西语用 Qwen/Qwen3-ASR-1.7B）</string>
+    <string name="partner_lang_title">对方语言（你说中文时翻成哪门语言）</string>
+    <string name="partner_lang_note">对方说外文时一律翻成中文给你听，不受此项影响。</string>
+    <string name="chip_es_only_text">西语（只出文字）</string>
+    <string name="chat_model_label">翻译模型 chatModel</string>
+    <string name="tts_model_label">语音合成模型 ttsModel</string>
+    <string name="tts_voice_label">音色 ttsVoice</string>
+    <string name="vision_model_label">拍照翻译视觉模型 visionModel</string>
+    <string name="get_key_title">获取 Key（硅基流动）：</string>
+    <string name="key_step1">1. cloud.siliconflow.cn 注册并实名认证</string>
+    <string name="key_step2">2. 活动中心领 16 元认证专享礼</string>
+    <string name="key_step3">3. 账户 / API Key 新建并复制 sk-...（只显示一次）</string>
+    <string name="key_footer">默认模型均为免费或券覆盖；云端不可用时自动降级本地。</string>
+    <string name="save_apply">保存并生效</string>
+    <string name="back">返回</string>
+    <string name="settings_footer">说明：保存后立即生效，无需重启。Key 仅保存在本机，不会上传。</string>
+
+    <!-- 界面语言 -->
+    <string name="ui_language_title">界面语言</string>
+    <string name="ui_language_note">选择 App 界面的显示语言，与翻译语言无关。切换后立即生效。</string>
+
+    <!-- 拍照翻译 -->
+    <string name="camera_permission_denied">需要相机权限才能拍照翻译</string>
+    <string name="photo_no_key">请先在设置页填写 API Key 并保存，拍照翻译需要云端视觉模型</string>
+    <string name="read_image_failed">读取图片失败</string>
+    <string name="translate_failed">翻译失败：</string>
+    <string name="unknown_error">未知错误</string>
+    <string name="photo_hint">自动识别图中文字（中/英/西），翻译成你选的语言。只显示文字，不朗读。</string>
+    <string name="translate_to">翻译成</string>
+    <string name="take_photo">拍照</string>
+    <string name="pick_gallery">相册选图</string>
+    <string name="image_desc">待翻译图片</string>
+    <string name="recognizing_translating">识别并翻译中…</string>
+    <string name="source_original">原文</string>
+    <string name="original_card">原文（%1$s）</string>
+    <string name="translated_card">译文（%1$s）</string>
+    <string name="model_line">模型：%1$s</string>
 </resources>
