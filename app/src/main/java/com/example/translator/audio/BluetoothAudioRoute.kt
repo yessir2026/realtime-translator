@@ -67,7 +67,10 @@ class BluetoothAudioRoute(private val context: Context) {
 
     /** 播放一段音频字节（来自云端 TTS），自动走当前媒体输出（蓝牙耳机）。 */
     suspend fun playBytes(bytes: ByteArray) {
-        val file = File.createTempFile("tts_", ".mp3", context.cacheDir)
+        // 硅基流动返回 mp3，DeepSeek 返回 wav。按文件头（RIFF）判断，避免扩展名误导解码器。
+        val isWav = bytes.size >= 4 && bytes[0] == 'R'.toByte() && bytes[1] == 'I'.toByte() &&
+            bytes[2] == 'F'.toByte() && bytes[3] == 'F'.toByte()
+        val file = File.createTempFile("tts_", if (isWav) ".wav" else ".mp3", context.cacheDir)
         file.writeBytes(bytes)
         playFile(file)
     }
