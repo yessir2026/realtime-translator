@@ -81,16 +81,24 @@ fun MainScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 两个模式按钮等宽均分：西语/英文的「自动对话」文案很长，
+        // 若不约束宽度会把「按住说话」挤成细长竖条。weight(1f) 让各占一半，
+        // 长文案自动换行成两行，三语界面都能正常显示。
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             FilterChip(
                 selected = mode == TranslationPipeline.Mode.AUTO,
                 onClick = { vm.setMode(TranslationPipeline.Mode.AUTO) },
-                label = { Text(stringResource(R.string.mode_auto)) }
+                label = { Text(stringResource(R.string.mode_auto), fontSize = 13.sp) },
+                modifier = Modifier.weight(1f)
             )
             FilterChip(
                 selected = mode == TranslationPipeline.Mode.PTT,
                 onClick = { vm.setMode(TranslationPipeline.Mode.PTT) },
-                label = { Text(stringResource(R.string.mode_ptt)) }
+                label = { Text(stringResource(R.string.mode_ptt), fontSize = 13.sp) },
+                modifier = Modifier.weight(1f)
             )
         }
 
