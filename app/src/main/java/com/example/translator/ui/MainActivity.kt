@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.translator.core.LocaleHelper
@@ -45,7 +47,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MaterialTheme {
-                Surface {
+                // targetSdk 35 强制边到边，内容会绘制到状态栏下方；统一加顶部留白，
+                // 避免标题/按钮与状态栏图标重叠。三语界面共用这一处，无需各页面单独处理。
+                Surface(modifier = Modifier.statusBarsPadding()) {
                     var showSettings by remember { mutableStateOf(false) }
                     var showPhoto by remember { mutableStateOf(false) }
                     // 配置版本号：保存后 +1，作为 ViewModel 的 key 触发重建。
