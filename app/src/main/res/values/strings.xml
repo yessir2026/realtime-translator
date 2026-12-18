@@ -94,9 +94,24 @@
     <!-- 高级配置只读 + 恢复默认 -->
     <string name="restore_default_btn">恢复默认配置</string>
     <string name="advanced_title">高级配置（只读）</string>
+    <string name="advanced_title_edit">高级配置（可编辑）</string>
     <string name="advanced_note">端点和模型名由 App 预设，不可修改，以免误改导致翻译失效。如需重置请点上方「恢复默认配置」。</string>
+    <string name="dev_note">开发者模式已解锁：下方字段可直接编辑。填错会导致云端识别/翻译/播报失效，拍照翻译没有本地兜底。</string>
     <string name="restore_dialog_title">恢复默认配置？</string>
-    <string name="restore_dialog_body">将端点与所有模型名恢复为硅基流动默认值。API Key 和语言设置不受影响，恢复后点「保存并生效」即可。</string>
+    <string name="restore_dialog_body">将端点与所有模型名恢复为 DeepSeek 默认值（deepseek-flash / stella）。API Key 和语言设置不受影响，恢复后点「保存并生效」即可。</string>
     <string name="restore_confirm">确认恢复</string>
     <string name="restore_cancel">取消</string>
+
+    <!-- 开发者模式 -->
+    <string name="dev_off_btn">开发者模式（解锁高级设置）</string>
+    <string name="dev_on_btn">开发者模式：已解锁（点击退出）</string>
+    <string name="dev_warning">注意：高级字段已解锁，误填会导致翻译失效。</string>
+    <string name="dev_dialog_title">进入开发者模式？</string>
+    <string name="dev_dialog_body">解锁后可直接修改端点、模型名和音色，用于接入其他 OpenAI 兼容服务商。填错会导致云端翻译失效，拍照翻译无本地兜底。确认你了解风险。</string>
+    <string name="dev_confirm">我已了解，解锁</string>
+    <string name="dev_cancel">取消</string>
+    <string name="preset_siliconflow_btn">切换为硅基流动配置</string>
+    <string name="silicon_dialog_title">切换到硅基流动？</string>
+    <string name="silicon_dialog_body">将端点与模型名恢复为硅基流动默认值。当前 API Key 不会清空——如果你正在用 DeepSeek 的 Key，切换后需换成硅基流动的 Key 才能生效。</string>
+    <string name="silicon_confirm">确认切换</string>
 </resources>
