@@ -35,7 +35,17 @@ interface TtsEngine {
 class CloudTtsEngine(private val config: CloudConfig) : TtsEngine {
     private val api: CloudApi = CloudApiFactory.create(config)
 
+    // 有界 LRU：对话里「嗯/好的/对」等短语反复出现，命中即省一次云端往返。
+    private val cacheLock = Any()
+    private val cache = object : LinkedHashMap<String, ByteArray>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?): Boolean = size > 32
+    }
+
     override suspend fun synthesize(text: String, lang: Lang): SpeechAudio {
+        val key = "${lang.code}|$text"
+        synchronized(cacheLock) { cache[key] }?.let {
+            return SpeechAudio(it, EngineSource.CLOUD, spokenLocally = false)
+        }
         val body = api.speech(
             auth = "Bearer ${config.apiKey}",
             request = SpeechRequest(
@@ -45,7 +55,9 @@ class CloudTtsEngine(private val config: CloudConfig) : TtsEngine {
                 responseFormat = "mp3"
             )
         )
-        return SpeechAudio(body.bytes(), EngineSource.CLOUD, spokenLocally = false)
+        val bytes = body.bytes()
+        synchronized(cacheLock) { cache[key] = bytes }
+        return SpeechAudio(bytes, EngineSource.CLOUD, spokenLocally = false)
     }
 }
 
