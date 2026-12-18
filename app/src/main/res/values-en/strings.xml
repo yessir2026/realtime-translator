@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Live Translator</string>
+
+    <!-- Language names -->
+    <string name="lang_zh">Chinese</string>
+    <string name="lang_en">English</string>
+    <string name="lang_es">Spanish</string>
+    <string name="lang_ja">Japanese</string>
+    <string name="lang_ko">Korean</string>
+    <string name="lang_fr">French</string>
+    <string name="lang_de">German</string>
+
+    <!-- Main screen -->
+    <string name="title_pattern">Live Translator · Chinese ⇄ %1$s</string>
+    <string name="photo_translate">Photo</string>
+    <string name="settings">Settings</string>
+    <string name="audio_output">Audio output: %1$s</string>
+    <string name="status_line">Status: %1$s</string>
+    <string name="cloud_on">Cloud: enabled (translation &amp; speech via AI model)</string>
+    <string name="cloud_off">Cloud: off (fully offline)</string>
+    <string name="mode_auto">Auto conversation · hands-free</string>
+    <string name="mode_ptt">Push to talk</string>
+    <string name="stop_auto">Stop auto conversation</string>
+    <string name="start_auto">Start auto conversation (hands-free VAD)</string>
+    <string name="auto_hint">Speak Chinese and it auto-translates to %1$s; speak a foreign language and it translates to Chinese. Hands-free. 0.3s silence splits a sentence; mic pauses during playback. Cloud Qwen3-ASR auto-detects the language (Key required). Spanish output is text only.</string>
+    <string name="ptt_release">Release · translate &amp; speak</string>
+    <string name="ptt_hold">Hold to talk (auto-detect language)</string>
+    <string name="conversation_history">History</string>
+    <string name="dir_my">Chinese detected → %1$s</string>
+    <string name="dir_other">%1$s detected → Chinese</string>
+    <string name="original_line">Original: %1$s</string>
+    <string name="translated_line">Translated: %1$s</string>
+    <string name="engines_line">ASR:%1$s MT:%2$s TTS:%3$s</string>
+
+    <!-- States -->
+    <string name="state_idle">Idle</string>
+    <string name="state_auto_listening">Listening automatically…</string>
+    <string name="state_listening">Listening…</string>
+    <string name="state_recognizing">Recognizing (%1$s s)</string>
+    <string name="state_translating">Translating: %1$s</string>
+    <string name="state_speaking">Speaking: %1$s</string>
+    <string name="state_error">Error: %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Cloud settings</string>
+    <string name="cloud_enabled_hint">Cloud enabled: ASR uses Qwen3-ASR (52 languages incl. Chinese/English/Spanish), translation &amp; speech via AI model, auto-fallback to local on failure</string>
+    <string name="cloud_disabled_hint">Cloud off (no Key): local recognition supports Chinese/English/Japanese/Korean/Cantonese only, no Spanish — a Key is required for Spanish</string>
+    <string name="key_explain">Without a Key, Chinese-English translation works fully offline. With a Key, recognition upgrades to Qwen3-ASR with auto-detection of 52 languages including Spanish. Note: Spanish speech is translated to Chinese and spoken; Chinese to Spanish shows text only (no native Spanish voice on device).</string>
+    <string name="preset_btn">Fill in SiliconFlow preset (models only, no Key)</string>
+    <string name="api_key_label">API Key (starts with sk- or pk-)</string>
+    <string name="api_key_placeholder">Leave blank for offline only</string>
+    <string name="show_key">Show Key</string>
+    <string name="hide_key">Hide Key</string>
+    <string name="base_url_label">baseUrl (OpenAI-compatible endpoint)</string>
+    <string name="asr_model_label">ASR model asrModel (use Qwen/Qwen3-ASR-1.7B for Spanish)</string>
+    <string name="partner_lang_title">Partner language (what Chinese is translated into)</string>
+    <string name="partner_lang_note">Foreign speech is always translated to Chinese for you, regardless of this setting.</string>
+    <string name="chip_es_only_text">Spanish (text only)</string>
+    <string name="chat_model_label">Translation model chatModel</string>
+    <string name="tts_model_label">Speech model ttsModel</string>
+    <string name="tts_voice_label">Voice ttsVoice</string>
+    <string name="vision_model_label">Photo-translation vision model visionModel</string>
+    <string name="get_key_title">Get a Key (SiliconFlow):</string>
+    <string name="key_step1">1. Register &amp; verify your account at cloud.siliconflow.cn</string>
+    <string name="key_step2">2. Claim the 16 CNY verification gift in the activity center</string>
+    <string name="key_step3">3. Create &amp; copy sk-... under Account / API Key (shown once)</string>
+    <string name="key_footer">Default models are free or coupon-covered; auto-fallback to local when cloud is unavailable.</string>
+    <string name="save_apply">Save &amp; apply</string>
+    <string name="back">Back</string>
+    <string name="settings_footer">Note: changes take effect immediately, no restart needed. The Key is stored only on this device and is never uploaded.</string>
+
+    <!-- App language -->
+    <string name="ui_language_title">App language</string>
+    <string name="ui_language_note">Choose the display language of the app interface, independent of translation languages. Takes effect immediately.</string>
+
+    <!-- Photo translation -->
+    <string name="camera_permission_denied">Camera permission is required for photo translation</string>
+    <string name="photo_no_key">Please enter and save an API Key in Settings first; photo translation needs a cloud vision model</string>
+    <string name="read_image_failed">Failed to read image</string>
+    <string name="translate_failed">Translation failed: </string>
+    <string name="unknown_error">Unknown error</string>
+    <string name="photo_hint">Auto-detect text in the image (Chinese/English/Spanish) and translate into your chosen language. Text only, no speech.</string>
+    <string name="translate_to">Translate into</string>
+    <string name="take_photo">Take photo</string>
+    <string name="pick_gallery">Choose from gallery</string>
+    <string name="image_desc">Image to translate</string>
+    <string name="recognizing_translating">Recognizing &amp; translating…</string>
+    <string name="source_original">Original</string>
+    <string name="original_card">Original (%1$s)</string>
+    <string name="translated_card">Translation (%1$s)</string>
+    <string name="model_line">Model: %1$s</string>
+</resources>
