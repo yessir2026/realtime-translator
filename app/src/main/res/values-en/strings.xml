@@ -93,9 +93,23 @@
 
     <string name="restore_default_btn">Restore defaults</string>
     <string name="advanced_title">Advanced (read-only)</string>
+    <string name="advanced_title_edit">Advanced (editable)</string>
     <string name="advanced_note">The endpoint and model names are preset by the app and cannot be edited, to prevent breakage from typos. To reset, tap "Restore defaults" above.</string>
+    <string name="dev_note">Developer mode unlocked: the fields below are editable. Wrong values break cloud recognition/translation/speech, and photo translation has no local fallback.</string>
     <string name="restore_dialog_title">Restore defaults?</string>
-    <string name="restore_dialog_body">This resets the endpoint and all model names to the SiliconFlow defaults. Your API Key and language settings are unaffected. Then tap "Save &amp; apply".</string>
+    <string name="restore_dialog_body">This resets the endpoint and all model names to the DeepSeek defaults (deepseek-flash / stella). Your API Key and language settings are unaffected. Then tap "Save &amp; apply".</string>
     <string name="restore_confirm">Restore</string>
     <string name="restore_cancel">Cancel</string>
+
+    <string name="dev_off_btn">Developer mode (unlock advanced settings)</string>
+    <string name="dev_on_btn">Developer mode: unlocked (tap to exit)</string>
+    <string name="dev_warning">Warning: advanced fields are unlocked. Wrong values will break translation.</string>
+    <string name="dev_dialog_title">Enter developer mode?</string>
+    <string name="dev_dialog_body">Unlocking lets you edit the endpoint, model names and voice, for connecting other OpenAI-compatible providers. Wrong values break cloud translation, and photo translation has no local fallback. Make sure you understand the risk.</string>
+    <string name="dev_confirm">I understand, unlock</string>
+    <string name="dev_cancel">Cancel</string>
+    <string name="preset_siliconflow_btn">Switch to SiliconFlow preset</string>
+    <string name="silicon_dialog_title">Switch to SiliconFlow?</string>
+    <string name="silicon_dialog_body">This resets the endpoint and model names to the SiliconFlow defaults. Your current API Key is not cleared — if you are using a DeepSeek key, you must replace it with a SiliconFlow key for this to work.</string>
+    <string name="silicon_confirm">Confirm switch</string>
 </resources>
