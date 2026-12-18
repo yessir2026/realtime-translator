@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -17,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +57,7 @@ fun SettingsScreen(
     var visionModel by remember { mutableStateOf(initial.visionModel) }
     var uiLang by remember { mutableStateOf(currentUiLang) }
     var showKey by remember { mutableStateOf(false) }
+    var showRestoreDialog by remember { mutableStateOf(false) }
 
     val enabled = apiKey.isNotBlank() && baseUrl.isNotBlank()
 
@@ -89,18 +92,10 @@ fun SettingsScreen(
         )
 
         OutlinedButton(
-            onClick = {
-                baseUrl = SettingsStore.SILICONFLOW.baseUrl
-                asrModel = SettingsStore.SILICONFLOW.asrModel
-                chatModel = SettingsStore.SILICONFLOW.chatModel
-                ttsModel = SettingsStore.SILICONFLOW.ttsModel
-                ttsVoice = SettingsStore.SILICONFLOW.ttsVoice
-                partnerLangCode = SettingsStore.SILICONFLOW.partnerLangCode
-                visionModel = SettingsStore.SILICONFLOW.visionModel
-            },
+            onClick = { showRestoreDialog = true },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(stringResource(R.string.preset_btn))
+            Text(stringResource(R.string.restore_default_btn))
         }
 
         // 界面语言三选一
@@ -151,16 +146,21 @@ fun SettingsScreen(
             }
         }
 
-        OutlinedTextField(
-            value = baseUrl, onValueChange = { baseUrl = it },
-            label = { Text(stringResource(R.string.base_url_label)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = asrModel, onValueChange = { asrModel = it },
-            label = { Text(stringResource(R.string.asr_model_label)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
+        // 高级配置只读展示：端点与模型名误改会导致云端失效，普通用户不可编辑。
+        // 需要重置时走上面的「恢复默认配置」按钮（带二次确认）。
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.advanced_title), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.advanced_note), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ReadOnlyField(stringResource(R.string.base_url_label), baseUrl)
+                ReadOnlyField(stringResource(R.string.asr_model_label), asrModel)
+            }
+        }
 
         Card(
             colors = CardDefaults.cardColors(
@@ -188,26 +188,19 @@ fun SettingsScreen(
                 }
             }
         }
-        OutlinedTextField(
-            value = chatModel, onValueChange = { chatModel = it },
-            label = { Text(stringResource(R.string.chat_model_label)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = ttsModel, onValueChange = { ttsModel = it },
-            label = { Text(stringResource(R.string.tts_model_label)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = ttsVoice, onValueChange = { ttsVoice = it },
-            label = { Text(stringResource(R.string.tts_voice_label)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = visionModel, onValueChange = { visionModel = it },
-            label = { Text(stringResource(R.string.vision_model_label)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ReadOnlyField(stringResource(R.string.chat_model_label), chatModel)
+                ReadOnlyField(stringResource(R.string.tts_model_label), ttsModel)
+                ReadOnlyField(stringResource(R.string.tts_voice_label), ttsVoice)
+                ReadOnlyField(stringResource(R.string.vision_model_label), visionModel)
+            }
+        }
 
         Card(
             colors = CardDefaults.cardColors(
@@ -251,5 +244,38 @@ fun SettingsScreen(
             stringResource(R.string.settings_footer),
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+
+    if (showRestoreDialog) {
+        AlertDialog(
+            onDismissRequest = { showRestoreDialog = false },
+            title = { Text(stringResource(R.string.restore_dialog_title)) },
+            text = { Text(stringResource(R.string.restore_dialog_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    baseUrl = SettingsStore.SILICONFLOW.baseUrl
+                    asrModel = SettingsStore.SILICONFLOW.asrModel
+                    chatModel = SettingsStore.SILICONFLOW.chatModel
+                    ttsModel = SettingsStore.SILICONFLOW.ttsModel
+                    ttsVoice = SettingsStore.SILICONFLOW.ttsVoice
+                    visionModel = SettingsStore.SILICONFLOW.visionModel
+                    showRestoreDialog = false
+                }) { Text(stringResource(R.string.restore_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreDialog = false }) {
+                    Text(stringResource(R.string.restore_cancel))
+                }
+            }
+        )
+    }
+}
+
+/** 只读配置项：标签在上、值在下，值可能被截断但整体不换行过多。 */
+@Composable
+private fun ReadOnlyField(label: String, value: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
