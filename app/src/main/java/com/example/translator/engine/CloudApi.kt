@@ -30,6 +30,24 @@ interface CloudApi {
         @Part file: MultipartBody.Part
     ): AsrResponse
 
+    /**
+     * DeepSeek 语音识别：/v1/tools/asr，只收 file 字段，无 model/language 参数，
+     * 自动识别语种（含西语）。返回 {text, ...}，自动判定语言靠识别文本本身。
+     */
+    @Multipart
+    @POST("v1/tools/asr")
+    suspend fun transcribeDeepSeek(
+        @Header("Authorization") auth: String,
+        @Part file: MultipartBody.Part
+    ): DeepSeekAsrResponse
+
+    /** DeepSeek TTS：/v1/tools/tts，JSON {text, voice_id, format}，返回 wav 字节流。 */
+    @POST("v1/tools/tts")
+    suspend fun speechDeepSeek(
+        @Header("Authorization") auth: String,
+        @Body request: DeepSeekSpeechRequest
+    ): ResponseBody
+
     @POST("chat/completions")
     suspend fun chat(
         @Header("Authorization") auth: String,
@@ -86,11 +104,26 @@ object CloudApiFactory {
  */
 data class AsrResponse(val text: String, val language: String = "")
 
+/** DeepSeek ASR 响应：只有 text 有用，request_id / duration_ms 由 Moshi 忽略。 */
+data class DeepSeekAsrResponse(val text: String)
+
+/** DeepSeek TTS 请求：voice_id 为 stella（女）或 tide（男），format 为 wav/pcm。 */
+data class DeepSeekSpeechRequest(
+    val text: String,
+    @Json(name = "voice_id") val voiceId: String = "stella",
+    val format: String = "wav"
+)
+
+/** DeepSeek 默认开思考模式（effort=high），翻译场景必须显式关闭，否则又慢又贵。 */
+data class ThinkingControl(val type: String = "disabled")
+
 data class ChatRequest(
     val model: String,
     val messages: List<ChatMessage>,
     val temperature: Double = 0.2,
-    @Json(name = "max_tokens") val maxTokens: Int = 512
+    @Json(name = "max_tokens") val maxTokens: Int = 512,
+    // null 时 Moshi 不序列化该字段，硅基流动等兼容服务不受影响
+    val thinking: ThinkingControl? = null
 )
 
 data class ChatMessage(val role: String, val content: String)
@@ -100,7 +133,8 @@ data class VisionChatRequest(
     val model: String,
     val messages: List<VisionMessage>,
     val temperature: Double = 0.0,
-    @Json(name = "max_tokens") val maxTokens: Int = 1024
+    @Json(name = "max_tokens") val maxTokens: Int = 1024,
+    val thinking: ThinkingControl? = null
 )
 
 data class VisionMessage(val role: String, val content: List<VisionPart>)
