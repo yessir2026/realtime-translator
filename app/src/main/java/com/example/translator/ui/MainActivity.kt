@@ -39,7 +39,8 @@ class MainActivity : ComponentActivity() {
                 Surface {
                     var showSettings by remember { mutableStateOf(false) }
                     var showPhoto by remember { mutableStateOf(false) }
-                    val config = SettingsStore.load(this@MainActivity)
+                    // 用 remember 缓存：重组（如键盘/导航切换）不再反复同步读 SharedPreferences。
+                    val config = remember { SettingsStore.load(this@MainActivity) }
                     when {
                         showSettings -> SettingsScreen(
                             initial = config,
