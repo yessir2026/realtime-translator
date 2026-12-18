@@ -60,6 +60,12 @@ data class CloudConfig(
 ) {
     val isUsable: Boolean get() = apiKey.isNotBlank() && baseUrl.isNotBlank()
     val partnerLang: Lang get() = Lang.fromCode(partnerLangCode)
+    /**
+     * 服务商识别：DeepSeek 的 chat/视觉走标准 OpenAI 格式，但 ASR/TTS 是
+     * /v1/tools/asr、/v1/tools/tts 专用接口（字段名与 OpenAI 不同）。
+     * 用 baseUrl 自动识别，开发者模式填任意兼容端点时也能正确选路。
+     */
+    val isDeepSeek: Boolean get() = baseUrl.contains("deepseek", ignoreCase = true)
 }
 
 /** 房间/角色配置。role=A 说 myLang，role=B 说 otherLang。 */
