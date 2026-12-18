@@ -20,8 +20,27 @@ object SettingsStore {
     private const val K_PARTNER_LANG = "partner_lang"
     private const val K_VISION_MODEL = "vision_model"
     private const val K_UI_LANG = "ui_lang"
+    private const val K_DEV_MODE = "dev_mode"
 
-    /** 硅基流动默认模板（可在设置页一键填入）。 */
+    /**
+     * DeepSeek 默认模板（当前默认服务商）。
+     * - deepseek-flash 同时支持文本翻译与图像理解（拍照翻译）
+     * - ASR/TTS 用 DeepSeek 专用接口，模型名仅作展示，不随请求发送
+     * - TTS 音色只有 stella（海星女声）和 tide（暗潮男声）
+     * - 西语按既定规则只出文字不播报；DeepSeek TTS 也不支持西语
+     */
+    val DEEPSEEK = CloudConfig(
+        baseUrl = "https://api.deepseek.com/",
+        apiKey = "",
+        asrModel = "deepseek-asr",
+        chatModel = "deepseek-flash",
+        ttsModel = "deepseek-tts",
+        ttsVoice = "stella",
+        partnerLangCode = "en",
+        visionModel = "deepseek-flash"
+    )
+
+    /** 硅基流动模板（开发者模式可一键切回）。 */
     val SILICONFLOW = CloudConfig(
         baseUrl = "https://api.siliconflow.cn/v1/",
         apiKey = "",
@@ -34,21 +53,24 @@ object SettingsStore {
         visionModel = "Qwen/Qwen3-VL-8B-Instruct"
     )
 
+    /** 当前默认服务商模板。 */
+    val DEFAULT: CloudConfig get() = DEEPSEEK
+
     fun load(context: Context): CloudConfig {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         // 迁移：老版本默认存的 SenseVoiceSmall 不支持西语，自动升级为 Qwen3-ASR。
         // 只有值恰好等于旧默认值时才升级，用户手动选的其他模型不受影响。
-        val storedAsr = p.getString(K_ASR_MODEL, SILICONFLOW.asrModel) ?: SILICONFLOW.asrModel
-        val asr = if (storedAsr == "FunAudioLLM/SenseVoiceSmall") SILICONFLOW.asrModel else storedAsr
+        val storedAsr = p.getString(K_ASR_MODEL, DEFAULT.asrModel) ?: DEFAULT.asrModel
+        val asr = if (storedAsr == "FunAudioLLM/SenseVoiceSmall") DEFAULT.asrModel else storedAsr
         return CloudConfig(
-            baseUrl = p.getString(K_BASE_URL, SILICONFLOW.baseUrl) ?: SILICONFLOW.baseUrl,
+            baseUrl = p.getString(K_BASE_URL, DEFAULT.baseUrl) ?: DEFAULT.baseUrl,
             apiKey = p.getString(K_API_KEY, "") ?: "",
             asrModel = asr,
-            chatModel = p.getString(K_CHAT_MODEL, SILICONFLOW.chatModel) ?: SILICONFLOW.chatModel,
-            ttsModel = p.getString(K_TTS_MODEL, SILICONFLOW.ttsModel) ?: SILICONFLOW.ttsModel,
-            ttsVoice = p.getString(K_TTS_VOICE, SILICONFLOW.ttsVoice) ?: SILICONFLOW.ttsVoice,
-            partnerLangCode = p.getString(K_PARTNER_LANG, SILICONFLOW.partnerLangCode) ?: SILICONFLOW.partnerLangCode,
-            visionModel = p.getString(K_VISION_MODEL, SILICONFLOW.visionModel) ?: SILICONFLOW.visionModel
+            chatModel = p.getString(K_CHAT_MODEL, DEFAULT.chatModel) ?: DEFAULT.chatModel,
+            ttsModel = p.getString(K_TTS_MODEL, DEFAULT.ttsModel) ?: DEFAULT.ttsModel,
+            ttsVoice = p.getString(K_TTS_VOICE, DEFAULT.ttsVoice) ?: DEFAULT.ttsVoice,
+            partnerLangCode = p.getString(K_PARTNER_LANG, DEFAULT.partnerLangCode) ?: DEFAULT.partnerLangCode,
+            visionModel = p.getString(K_VISION_MODEL, DEFAULT.visionModel) ?: DEFAULT.visionModel
         )
     }
 
@@ -90,5 +112,14 @@ object SettingsStore {
     fun saveUiLang(context: Context, code: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(K_UI_LANG, code).apply()
+    }
+
+    /** 开发者模式：解锁高级字段编辑。默认关闭，避免普通用户误改导致云端失效。 */
+    fun isDevMode(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(K_DEV_MODE, false)
+
+    fun saveDevMode(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(K_DEV_MODE, enabled).apply()
     }
 }
