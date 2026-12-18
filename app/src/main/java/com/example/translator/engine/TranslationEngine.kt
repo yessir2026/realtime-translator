@@ -21,7 +21,15 @@ interface TranslationEngine {
 class CloudTranslationEngine(private val config: CloudConfig) : TranslationEngine {
     private val api: CloudApi = CloudApiFactory.create(config)
 
+    // 有界 LRU：同句复述/固定短语命中即省一次云端往返；整句原文作 key，不同语境不会串译。
+    private val cacheLock = Any()
+    private val cache = object : LinkedHashMap<String, String>(64, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 32
+    }
+
     override suspend fun translate(text: String, from: Lang, to: Lang): TranslationResult {
+        val key = "${from.code}>${to.code}|$text"
+        synchronized(cacheLock) { cache[key] }?.let { return TranslationResult(it, EngineSource.CLOUD) }
         val prompt = """
             你是一个专业同声传译引擎。把下面的${from.promptName}翻译成自然、口语化的${to.promptName}。
             要求：只输出译文本身，不要任何解释、引号、前缀或注释；保留语气与数字。
@@ -39,6 +47,7 @@ class CloudTranslationEngine(private val config: CloudConfig) : TranslationEngin
         )
         val out = res.choices.firstOrNull()?.message?.content?.trim()
             ?: throw IllegalStateException("云端翻译返回为空")
+        synchronized(cacheLock) { cache[key] = out }
         return TranslationResult(out, EngineSource.CLOUD)
     }
 }
