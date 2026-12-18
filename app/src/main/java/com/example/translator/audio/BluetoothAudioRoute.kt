@@ -70,9 +70,46 @@ class BluetoothAudioRoute(private val context: Context) {
         // 硅基流动返回 mp3，DeepSeek 返回 wav。按文件头（RIFF）判断，避免扩展名误导解码器。
         val isWav = bytes.size >= 4 && bytes[0] == 'R'.toByte() && bytes[1] == 'I'.toByte() &&
             bytes[2] == 'F'.toByte() && bytes[3] == 'F'.toByte()
+        // DeepSeek 流式返回的 WAV：RIFF 长度与 data 长度都是 0xFFFFFFFF 占位值，
+        // MediaPlayer 无法解析（Prepare failed / cannot create extractor）。按真实字节数修正后再写盘。
+        val pcmBytes = if (isWav) fixWavLengths(bytes) else bytes
         val file = File.createTempFile("tts_", if (isWav) ".wav" else ".mp3", context.cacheDir)
-        file.writeBytes(bytes)
+        file.writeBytes(pcmBytes)
         playFile(file)
+    }
+
+    /**
+     * 修正流式 WAV 头里的无效长度字段。
+     * 只处理标准 44 字节头（fmt 在 12、data 在 36）；占位值 0xFFFFFFFF 改为实际数据长度。
+     */
+    private fun fixWavLengths(src: ByteArray): ByteArray {
+        val b = src.copyOf()
+        val dataTag = 36
+        if (b.size < 44) return b
+        // 确认是预期的标准头布局：fmt chunk 在 12，data chunk 在 36。
+        val hasFmt = b[12] == 'f'.toByte() && b[13] == 'm'.toByte() && b[14] == 't'.toByte() && b[15] == ' '.toByte()
+        val hasData = b[dataTag] == 'd'.toByte() && b[dataTag + 1] == 'a'.toByte() &&
+            b[dataTag + 2] == 't'.toByte() && b[dataTag + 3] == 'a'.toByte()
+        if (!hasFmt || !hasData) return b
+        val placeholder = -1 // 0xFFFFFFFF 读作 Int 即 -1
+        val riffLen = le32(b, 4)
+        val dataLen = le32(b, dataTag + 4)
+        if (riffLen == placeholder || dataLen == placeholder) {
+            putLe32(b, 4, b.size - 8)                 // RIFF size = 文件总长 - 8
+            putLe32(b, dataTag + 4, b.size - 44)       // data size = 总长 - 44 字节头
+        }
+        return b
+    }
+
+    private fun le32(b: ByteArray, i: Int): Int =
+        (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8) or
+            ((b[i + 2].toInt() and 0xFF) shl 16) or ((b[i + 3].toInt() and 0xFF) shl 24)
+
+    private fun putLe32(b: ByteArray, i: Int, v: Int) {
+        b[i] = (v and 0xFF).toByte()
+        b[i + 1] = ((v shr 8) and 0xFF).toByte()
+        b[i + 2] = ((v shr 16) and 0xFF).toByte()
+        b[i + 3] = ((v shr 24) and 0xFF).toByte()
     }
 
     /** 用 MediaPlayer 播放文件，USAGE_MEDIA 保证走 A2DP。 */
