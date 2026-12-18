@@ -93,9 +93,23 @@
 
     <string name="restore_default_btn">Restaurar valores predeterminados</string>
     <string name="advanced_title">Avanzado (solo lectura)</string>
+    <string name="advanced_title_edit">Avanzado (editable)</string>
     <string name="advanced_note">El endpoint y los nombres de modelos están predefinidos por la app y no se pueden editar, para evitar fallos por cambios erróneos. Para restablecer, pulsa "Restaurar valores" arriba.</string>
+    <string name="dev_note">Modo desarrollador activado: los campos siguientes son editables. Un valor incorrecto rompe el reconocimiento, la traducción o la voz en la nube; la traducción por foto no tiene respaldo local.</string>
     <string name="restore_dialog_title">¿Restaurar valores predeterminados?</string>
-    <string name="restore_dialog_body">Esto restablece el endpoint y todos los modelos a los valores de SiliconFlow. Tu API Key y los idiomas no se ven afectados. Después pulsa "Guardar y aplicar".</string>
+    <string name="restore_dialog_body">Esto restablece el endpoint y todos los modelos a los valores de DeepSeek (deepseek-flash / stella). Tu API Key y los idiomas no se ven afectados. Después pulsa "Guardar y aplicar".</string>
     <string name="restore_confirm">Restaurar</string>
     <string name="restore_cancel">Cancelar</string>
+
+    <string name="dev_off_btn">Modo desarrollador (desbloquear ajustes avanzados)</string>
+    <string name="dev_on_btn">Modo desarrollador: activado (pulsa para salir)</string>
+    <string name="dev_warning">Aviso: los campos avanzados están desbloqueados. Un valor incorrecto romperá la traducción.</string>
+    <string name="dev_dialog_title">¿Entrar en modo desarrollador?</string>
+    <string name="dev_dialog_body">Al desbloquear podrás editar el endpoint, los modelos y la voz, para conectar otros proveedores compatibles con OpenAI. Un valor incorrecto rompe la traducción en la nube y la traducción por foto no tiene respaldo local. Asegúrate de entender el riesgo.</string>
+    <string name="dev_confirm">Entendido, desbloquear</string>
+    <string name="dev_cancel">Cancelar</string>
+    <string name="preset_siliconflow_btn">Cambiar a la configuración de SiliconFlow</string>
+    <string name="silicon_dialog_title">¿Cambiar a SiliconFlow?</string>
+    <string name="silicon_dialog_body">Esto restablece el endpoint y los modelos a los valores de SiliconFlow. Tu API Key actual no se borra: si usas una clave de DeepSeek, debes sustituirla por una de SiliconFlow para que funcione.</string>
+    <string name="silicon_confirm">Confirmar cambio</string>
 </resources>
