@@ -58,16 +58,19 @@ class MainActivity : ComponentActivity() {
                     var configEpoch by remember { mutableIntStateOf(0) }
                     val config = remember(configEpoch) { SettingsStore.load(this@MainActivity) }
                     val currentUiLang = remember(configEpoch) { SettingsStore.getUiLang(this@MainActivity) }
+                    val initialDevMode = remember(configEpoch) { SettingsStore.isDevMode(this@MainActivity) }
                     // key 绑定版本号：版本变化时旧 VM 被清除(onCleared 释放 pipeline)，新建 VM 读新配置。
                     val vm: MainViewModel = viewModel(key = "main_$configEpoch")
                     when {
                         showSettings -> SettingsScreen(
                             initial = config,
                             currentUiLang = currentUiLang,
-                            onSave = { newConfig, newUiLang ->
+                            initialDevMode = initialDevMode,
+                            onSave = { newConfig, newUiLang, newDevMode ->
                                 val uiLangChanged = newUiLang != currentUiLang
                                 SettingsStore.save(this@MainActivity, newConfig)
                                 SettingsStore.saveUiLang(this@MainActivity, newUiLang)
+                                SettingsStore.saveDevMode(this@MainActivity, newDevMode)
                                 if (uiLangChanged) {
                                     // 界面语言需在 attachBaseContext 阶段重新应用，必须重建 Activity。
                                     recreate()
