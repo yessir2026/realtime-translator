@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Traductor en vivo</string>
+
+    <!-- Nombres de idiomas -->
+    <string name="lang_zh">Chino</string>
+    <string name="lang_en">Inglés</string>
+    <string name="lang_es">Español</string>
+    <string name="lang_ja">Japonés</string>
+    <string name="lang_ko">Coreano</string>
+    <string name="lang_fr">Francés</string>
+    <string name="lang_de">Alemán</string>
+
+    <!-- Pantalla principal -->
+    <string name="title_pattern">Traductor en vivo · Chino ⇄ %1$s</string>
+    <string name="photo_translate">Foto</string>
+    <string name="settings">Ajustes</string>
+    <string name="audio_output">Salida de audio: %1$s</string>
+    <string name="status_line">Estado: %1$s</string>
+    <string name="cloud_on">Nube: activada (traducción y voz mediante modelo de IA)</string>
+    <string name="cloud_off">Nube: desactivada (totalmente sin conexión)</string>
+    <string name="mode_auto">Conversación automática · manos libres</string>
+    <string name="mode_ptt">Pulsar para hablar</string>
+    <string name="stop_auto">Detener conversación automática</string>
+    <string name="start_auto">Iniciar conversación automática (VAD manos libres)</string>
+    <string name="auto_hint">Habla chino y se traduce automáticamente al %1$s; habla un idioma extranjero y se traduce al chino. Manos libres. 0,3 s de silencio separa frases; el micrófono se pausa durante la reproducción. Qwen3-ASR en la nube detecta el idioma (requiere Key). Las traducciones al español solo muestran texto.</string>
+    <string name="ptt_release">Suelta · traducir y reproducir</string>
+    <string name="ptt_hold">Mantén pulsado para hablar (detecta el idioma)</string>
+    <string name="conversation_history">Historial</string>
+    <string name="dir_my">Chino detectado → %1$s</string>
+    <string name="dir_other">%1$s detectado → Chino</string>
+    <string name="original_line">Original: %1$s</string>
+    <string name="translated_line">Traducción: %1$s</string>
+    <string name="engines_line">ASR:%1$s MT:%2$s TTS:%3$s</string>
+
+    <!-- Estados -->
+    <string name="state_idle">Inactivo</string>
+    <string name="state_auto_listening">Escuchando automáticamente…</string>
+    <string name="state_listening">Escuchando…</string>
+    <string name="state_recognizing">Reconociendo (%1$s s)</string>
+    <string name="state_translating">Traduciendo: %1$s</string>
+    <string name="state_speaking">Reproduciendo: %1$s</string>
+    <string name="state_error">Error: %1$s</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes de la nube</string>
+    <string name="cloud_enabled_hint">Nube activada: el ASR usa Qwen3-ASR (52 idiomas, incl. chino/inglés/español), traducción y voz mediante modelo de IA, con respaldo local si falla</string>
+    <string name="cloud_disabled_hint">Nube desactivada (sin Key): el reconocimiento local solo admite chino/inglés/japonés/coreano/cantonés, sin español — se necesita una Key para el español</string>
+    <string name="key_explain">Sin Key, la traducción chino-inglés funciona totalmente sin conexión. Con Key, el reconocimiento mejora a Qwen3-ASR con detección automática de 52 idiomas, incluido el español. Nota: el español hablado se traduce al chino y se reproduce; de chino a español solo se muestra texto (no hay voz española nativa en el dispositivo).</string>
+    <string name="preset_btn">Rellenar configuración de SiliconFlow (solo modelos, sin Key)</string>
+    <string name="api_key_label">API Key (empieza con sk- o pk-)</string>
+    <string name="api_key_placeholder">Déjalo vacío para usar solo sin conexión</string>
+    <string name="show_key">Mostrar Key</string>
+    <string name="hide_key">Ocultar Key</string>
+    <string name="base_url_label">baseUrl (endpoint compatible con OpenAI)</string>
+    <string name="asr_model_label">Modelo ASR asrModel (usa Qwen/Qwen3-ASR-1.7B para español)</string>
+    <string name="partner_lang_title">Idioma de la otra persona (al que se traduce el chino)</string>
+    <string name="partner_lang_note">El habla extranjera siempre se traduce al chino para ti, sin importar esta opción.</string>
+    <string name="chip_es_only_text">Español (solo texto)</string>
+    <string name="chat_model_label">Modelo de traducción chatModel</string>
+    <string name="tts_model_label">Modelo de voz ttsModel</string>
+    <string name="tts_voice_label">Voz ttsVoice</string>
+    <string name="vision_model_label">Modelo de visión para fotos visionModel</string>
+    <string name="get_key_title">Obtener una Key (SiliconFlow):</string>
+    <string name="key_step1">1. Regístrate y verifica tu cuenta en cloud.siliconflow.cn</string>
+    <string name="key_step2">2. Reclama el regalo de verificación de 16 CNY en el centro de actividades</string>
+    <string name="key_step3">3. Crea y copia sk-... en Cuenta / API Key (se muestra una sola vez)</string>
+    <string name="key_footer">Los modelos por defecto son gratuitos o están cubiertos por cupones; respaldo local automático si la nube no está disponible.</string>
+    <string name="save_apply">Guardar y aplicar</string>
+    <string name="back">Atrás</string>
+    <string name="settings_footer">Nota: los cambios se aplican al instante, sin necesidad de reiniciar. La Key solo se guarda en este dispositivo y nunca se sube.</string>
+
+    <!-- Idioma de la app -->
+    <string name="ui_language_title">Idioma de la app</string>
+    <string name="ui_language_note">Elige el idioma de la interfaz de la app, independiente de los idiomas de traducción. Se aplica al instante.</string>
+
+    <!-- Traducción de fotos -->
+    <string name="camera_permission_denied">Se necesita permiso de cámara para traducir fotos</string>
+    <string name="photo_no_key">Primero introduce y guarda una API Key en Ajustes; la traducción de fotos necesita un modelo de visión en la nube</string>
+    <string name="read_image_failed">No se pudo leer la imagen</string>
+    <string name="translate_failed">Traducción fallida: </string>
+    <string name="unknown_error">Error desconocido</string>
+    <string name="photo_hint">Detecta automáticamente el texto de la imagen (chino/inglés/español) y lo traduce al idioma elegido. Solo texto, sin voz.</string>
+    <string name="translate_to">Traducir al</string>
+    <string name="take_photo">Tomar foto</string>
+    <string name="pick_gallery">Elegir de la galería</string>
+    <string name="image_desc">Imagen a traducir</string>
+    <string name="recognizing_translating">Reconociendo y traduciendo…</string>
+    <string name="source_original">Original</string>
+    <string name="original_card">Original (%1$s)</string>
+    <string name="translated_card">Traducción (%1$s)</string>
+    <string name="model_line">Modelo: %1$s</string>
+</resources>
