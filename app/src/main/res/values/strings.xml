@@ -90,4 +90,13 @@
     <string name="original_card">原文（%1$s）</string>
     <string name="translated_card">译文（%1$s）</string>
     <string name="model_line">模型：%1$s</string>
+
+    <!-- 高级配置只读 + 恢复默认 -->
+    <string name="restore_default_btn">恢复默认配置</string>
+    <string name="advanced_title">高级配置（只读）</string>
+    <string name="advanced_note">端点和模型名由 App 预设，不可修改，以免误改导致翻译失效。如需重置请点上方「恢复默认配置」。</string>
+    <string name="restore_dialog_title">恢复默认配置？</string>
+    <string name="restore_dialog_body">将端点与所有模型名恢复为硅基流动默认值。API Key 和语言设置不受影响，恢复后点「保存并生效」即可。</string>
+    <string name="restore_confirm">确认恢复</string>
+    <string name="restore_cancel">取消</string>
 </resources>
