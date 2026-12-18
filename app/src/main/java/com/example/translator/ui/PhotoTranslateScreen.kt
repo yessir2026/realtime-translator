@@ -57,6 +57,7 @@ import java.io.File
 @Composable
 fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
     val context = LocalContext.current
+    val cameraDeniedText = stringResource(R.string.camera_permission_denied)
     val noKeyText = stringResource(R.string.photo_no_key)
     val readFailText = stringResource(R.string.read_image_failed)
     val unknownErrorText = stringResource(R.string.unknown_error)
@@ -98,7 +99,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
             val uri = prepareCameraUri()
             takePictureLauncher.launch(uri)
         } else {
-            Toast.makeText(context, stringResource(R.string.camera_permission_denied), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, cameraDeniedText, Toast.LENGTH_SHORT).show()
         }
     }
 
