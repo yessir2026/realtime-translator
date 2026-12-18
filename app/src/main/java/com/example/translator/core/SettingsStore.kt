@@ -19,6 +19,7 @@ object SettingsStore {
     private const val K_TTS_VOICE = "tts_voice"
     private const val K_PARTNER_LANG = "partner_lang"
     private const val K_VISION_MODEL = "vision_model"
+    private const val K_UI_LANG = "ui_lang"
 
     /** 硅基流动默认模板（可在设置页一键填入）。 */
     val SILICONFLOW = CloudConfig(
@@ -67,4 +68,27 @@ object SettingsStore {
 
     /** 云端是否启用（有 Key 且 baseUrl 有效）。 */
     fun isConfigured(context: Context): Boolean = load(context).isUsable
+
+    /**
+     * 界面语言：zh / en / es。默认跟随系统，但只在这三种内生效——
+     * 系统为其他语言时回退到中文（本 App 只提供中英西三套界面文案）。
+     * 返回的是实际生效的界面语言码。
+     */
+    fun getUiLang(context: Context): String {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stored = p.getString(K_UI_LANG, "system") ?: "system"
+        if (stored in setOf("zh", "en", "es")) return stored
+        // system：映射系统语言到支持的三套
+        val sys = context.resources.configuration.locales.get(0)?.language ?: "zh"
+        return when (sys.lowercase()) {
+            "en" -> "en"
+            "es" -> "es"
+            else -> "zh"
+        }
+    }
+
+    fun saveUiLang(context: Context, code: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(K_UI_LANG, code).apply()
+    }
 }
