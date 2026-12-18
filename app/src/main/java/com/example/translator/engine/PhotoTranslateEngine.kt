@@ -24,8 +24,8 @@ class PhotoTranslateEngine(private val config: CloudConfig) {
 
     /** 图片字节 → 压缩 → base64 dataUrl → VLM。 */
     suspend fun translate(jpegBytes: ByteArray, target: Lang, visionModel: String): Result {
-        // 控制图片尺寸与体积：最长边 1600，JPEG 质量 80，避免 base64 过大
-        val bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+        // 先按 2 的幂采样解码，避免大图全尺寸解码占用数百 MB 触发 OOM；再精确缩到最长边 1600。
+        val bitmap = decodeSampled(jpegBytes, 1600)
             ?: throw IllegalArgumentException("无法解码图片")
         val scaled = scaleIfNeeded(bitmap, 1600)
         val baos = ByteArrayOutputStream()
@@ -102,9 +102,29 @@ class PhotoTranslateEngine(private val config: CloudConfig) {
             when {
                 ch.code in 0x4E00..0x9FFF -> han++
                 ch in 'a'..'z' || ch in 'A'..'Z' -> latin++
+                ch in "ñáéíóúü¿¡" -> latin++ // 西语特殊字符计入拉丁
             }
         }
-        return if (han > 0 && han >= latin) Lang.ZH else Lang.EN
+        if (han > 0 && han >= latin) return Lang.ZH
+        if (latin > 0) {
+            // 拉丁字母：补西语特征识别，避免西语被误当英文。
+            val hasSpanish = text.any { it in "ñáéíóúü¿¡" } ||
+                Regex("(hola|gracias|buenos|días|dia|noche|qué|que|como|cómo|estás|estas|señor|por favor|buenas)", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(text)
+            return if (hasSpanish) Lang.ES else Lang.EN
+        }
+        return Lang.ZH
+    }
+
+    /** 先读边界尺寸按 2 的幂采样解码，降低大图峰值内存，防止 OOM。 */
+    private fun decodeSampled(bytes: ByteArray, max: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        while (longest / (sample * 2) >= max) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
     /** 最长边超过 max 时等比缩小，降低上传体积与耗时。 */
