@@ -37,9 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.translator.R
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import coil.compose.rememberAsyncImagePainter
@@ -55,6 +57,10 @@ import java.io.File
 @Composable
 fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
     val context = LocalContext.current
+    val noKeyText = stringResource(R.string.photo_no_key)
+    val readFailText = stringResource(R.string.read_image_failed)
+    val unknownErrorText = stringResource(R.string.unknown_error)
+    val translateFailPrefix = stringResource(R.string.translate_failed)
 
     var targetLang by remember { mutableStateOf(Lang.EN) }
     var photoUri by remember { mutableStateOf<Uri?>(null) }
@@ -92,7 +98,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
             val uri = prepareCameraUri()
             takePictureLauncher.launch(uri)
         } else {
-            Toast.makeText(context, "需要相机权限才能拍照翻译", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, stringResource(R.string.camera_permission_denied), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -120,7 +126,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
     LaunchedEffect(photoUri, targetLang) {
         val uri = photoUri ?: return@LaunchedEffect
         if (!config.isUsable) {
-            error = "请先在设置页填写 API Key 并保存，拍照翻译需要云端视觉模型"
+            error = noKeyText
             return@LaunchedEffect
         }
         loading = true
@@ -130,7 +136,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
         sourceLang = null
         try {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalStateException("读取图片失败")
+                ?: throw IllegalStateException(readFailText)
             val engine = PhotoTranslateEngine(config)
             val result = engine.translate(bytes, targetLang, config.visionModel)
             original = result.original
@@ -138,7 +144,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
             sourceLang = result.sourceLang
             modelName = result.model
         } catch (e: Exception) {
-            error = "翻译失败：${e.message ?: "未知错误"}"
+            error = translateFailPrefix + (e.message ?: unknownErrorText)
         } finally {
             loading = false
         }
@@ -153,12 +159,12 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "拍照翻译",
+                stringResource(R.string.photo_translate),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
-            OutlinedButton(onClick = onBack) { Text("返回") }
+            OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
 
         Card(
@@ -168,7 +174,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(12.dp)) {
-                Text("自动识别图中文字（中/英/西），翻译成你选的语言。只显示文字，不朗读。", fontSize = 13.sp)
+                Text(stringResource(R.string.photo_hint), fontSize = 13.sp)
             }
         }
 
@@ -178,19 +184,19 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("翻译成", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.translate_to), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = targetLang == Lang.ZH, onClick = { targetLang = Lang.ZH }, label = { Text("中文") })
-                    FilterChip(selected = targetLang == Lang.EN, onClick = { targetLang = Lang.EN }, label = { Text("英文") })
-                    FilterChip(selected = targetLang == Lang.ES, onClick = { targetLang = Lang.ES }, label = { Text("西语") })
+                    FilterChip(selected = targetLang == Lang.ZH, onClick = { targetLang = Lang.ZH }, label = { Text(stringResource(R.string.lang_zh)) })
+                    FilterChip(selected = targetLang == Lang.EN, onClick = { targetLang = Lang.EN }, label = { Text(stringResource(R.string.lang_en)) })
+                    FilterChip(selected = targetLang == Lang.ES, onClick = { targetLang = Lang.ES }, label = { Text(stringResource(R.string.lang_es)) })
                 }
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = { startCamera() }, modifier = Modifier.weight(1f)) { Text("拍照") }
+            Button(onClick = { startCamera() }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.take_photo)) }
             OutlinedButton(onClick = { galleryLauncher.launch("image/*") }, modifier = Modifier.weight(1f)) {
-                Text("相册选图")
+                Text(stringResource(R.string.pick_gallery))
             }
         }
 
@@ -198,7 +204,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
         photoUri?.let { uri ->
             Image(
                 painter = rememberAsyncImagePainter(uri),
-                contentDescription = "待翻译图片",
+                contentDescription = stringResource(R.string.image_desc),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp),
@@ -209,7 +215,7 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
         if (loading) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(modifier = Modifier.height(20.dp))
-                Text("识别并翻译中…", fontSize = 13.sp)
+                Text(stringResource(R.string.recognizing_translating), fontSize = 13.sp)
             }
         }
 
@@ -230,19 +236,25 @@ fun PhotoTranslateScreen(config: CloudConfig, onBack: () -> Unit) {
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val srcName = when (sourceLang) {
-                        Lang.ZH -> "中文"
-                        Lang.EN -> "英文"
-                        Lang.ES -> "西语"
-                        else -> "原文"
+                        Lang.ZH -> stringResource(R.string.lang_zh)
+                        Lang.EN -> stringResource(R.string.lang_en)
+                        Lang.ES -> stringResource(R.string.lang_es)
+                        else -> stringResource(R.string.source_original)
                     }
-                    Text("原文（$srcName）", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    val targetName = when (targetLang) {
+                        Lang.ZH -> stringResource(R.string.lang_zh)
+                        Lang.EN -> stringResource(R.string.lang_en)
+                        Lang.ES -> stringResource(R.string.lang_es)
+                        else -> stringResource(R.string.lang_en)
+                    }
+                    Text(stringResource(R.string.original_card, srcName), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Text(original, fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("译文（${targetLang.promptName}）", fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    Text(stringResource(R.string.translated_card, targetName), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer)
                     Text(translated, fontSize = 16.sp, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("模型：$modelName", fontSize = 10.sp,
+                    Text(stringResource(R.string.model_line, modelName), fontSize = 10.sp,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
                 }
             }
