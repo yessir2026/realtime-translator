@@ -31,6 +31,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -239,6 +240,15 @@ class TranslationPipeline(
             }.onFailure { e ->
                 Log.w(TAG, "处理失败：${e.message}")
                 _state.value = PipelineState.Error(e.message ?: "处理失败")
+                // AUTO 模式下不能卡在错误态：短暂展示后自动回到监听，否则 VAD 继续收音但界面假死。
+                if (_mode.value == Mode.AUTO) {
+                    scope.launch {
+                        delay(1200)
+                        if (_mode.value == Mode.AUTO && _state.value is PipelineState.Error) {
+                            _state.value = PipelineState.AutoListening
+                        }
+                    }
+                }
             }.also {
                 audioFile.delete()
             }
