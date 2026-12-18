@@ -90,4 +90,12 @@
     <string name="original_card">Original (%1$s)</string>
     <string name="translated_card">Translation (%1$s)</string>
     <string name="model_line">Model: %1$s</string>
+
+    <string name="restore_default_btn">Restore defaults</string>
+    <string name="advanced_title">Advanced (read-only)</string>
+    <string name="advanced_note">The endpoint and model names are preset by the app and cannot be edited, to prevent breakage from typos. To reset, tap "Restore defaults" above.</string>
+    <string name="restore_dialog_title">Restore defaults?</string>
+    <string name="restore_dialog_body">This resets the endpoint and all model names to the SiliconFlow defaults. Your API Key and language settings are unaffected. Then tap "Save &amp; apply".</string>
+    <string name="restore_confirm">Restore</string>
+    <string name="restore_cancel">Cancel</string>
 </resources>
