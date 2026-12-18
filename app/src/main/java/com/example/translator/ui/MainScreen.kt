@@ -27,14 +27,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.translator.core.Direction
 import com.example.translator.core.PipelineState
 import com.example.translator.pipeline.TranslationPipeline
 
 @Composable
 fun MainScreen(
-    vm: MainViewModel = viewModel(),
+    vm: MainViewModel,
     onOpenSettings: () -> Unit = {},
     onOpenPhoto: () -> Unit = {}
 ) {
